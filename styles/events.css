@@ -307,6 +307,4 @@ a.ev-row__title:hover { text-decoration: underline; text-underline-offset: .18em
 @media (max-width: 560px) { .ev-band .cal-sub__choices { grid-template-columns: 1fr; } .ev-band .cal-sub__toggle { align-self: stretch; } }
 
 /* ── Homepage "Next up" (index.html) ───────────────────────────────────── */
-.home-next { margin: 0 0 2rem; }
-.home-next__more { margin: 1.25rem 0 0; display: flex; justify-content: flex-end; }
-@media (max-width: 640px) { .home-next__more .ev-btn { width: 100%; justify-content: center; } }
+.home-next { margin: 0 0 1.5rem; }

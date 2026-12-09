@@ -384,6 +384,7 @@ test('homepage: Next up card with a link to /events/ under it', async () => {
   if (!JSDOM) throw new Error('jsdom missing');
   const doc = await renderPage('index.html', FIXTURE, ['scripts/events-data.js', 'scripts/events-page.js']);
   assert.strictEqual(doc.querySelector('#ev-next h3').textContent, 'Glitch <Night>');
+  assert.ok([...doc.querySelectorAll('#ev-next .ev-actions a')].some((a) => a.getAttribute('href') === '/events/'), 'events link sits with the card buttons');
 });
 
 test('pop-up is wired into /events/, /past-events/ and CWSA links', () => {

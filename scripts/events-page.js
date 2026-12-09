@@ -56,6 +56,14 @@
       (ev.venue && ev.address ? '<span>' + esc(ev.address) + '</span>' : '') + '</p>';
   }
 
+  /* <div id="ev-next" data-more="/events/"> (the homepage) adds an
+   * "All upcoming events" button to the card's own buttons. */
+  function moreHTML() {
+    var el = document.getElementById('ev-next');
+    var href = el && safeUrl(el.getAttribute('data-more'));
+    return href ? '<a class="ev-btn" href="' + esc(href) + '">All upcoming events →</a>' : '';
+  }
+
   function featuredHTML(ev, idx) {
     var d = E.dateParts(ev);
     var img = safeUrl(ev.image);
@@ -70,7 +78,7 @@
         '<h3><a class="ev-open" href="#' + esc(ev.id) + '">' + esc(ev.title) + '</a></h3>' +
         whereHTML(ev) +
         (ev.summary ? '<p class="ev-summary">' + esc(ev.summary) + '</p>' : '') +
-        '<div class="ev-actions">' + actionsHTML(ev, idx, false) + '</div>' +
+        '<div class="ev-actions">' + actionsHTML(ev, idx, false) + moreHTML() + '</div>' +
       '</div>' +
     '</article>';
   }
@@ -93,7 +101,7 @@
 
   function emptyHTML() {
     return '<div class="ev-empty"><p>Nothing announced right now. New dates go up on Instagram first.</p>' +
-      '<a class="ev-btn" href="' + esc(E.INSTAGRAM) + '" target="_blank" rel="noopener">Follow @phreaking_collective ↗</a></div>';
+      '<a class="ev-btn" href="' + esc(E.INSTAGRAM) + '" target="_blank" rel="noopener">Follow @phreaking_collective ↗</a> ' + moreHTML() + '</div>';
   }
 
   function render(events) {
