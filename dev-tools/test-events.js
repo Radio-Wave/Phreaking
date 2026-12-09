@@ -1,0 +1,364 @@
+#!/usr/bin/env node
+/* ===========================================================================
+ * Upcoming events: headless test suite (Node + jsdom, no browser)
+ *
+ *   node dev-tools/test-events.js        (run from the repo root)
+ *
+ *   A. data layer      scripts/events-data.js: schedule, overrides, dates
+ *   B. caption parser  scripts/event-caption-parser.js on real-shaped captions
+ *   C. pages           tab strip, series-page hooks, sidebar, data files
+ *   D. rendering       /events/, /mixed-signals/ and /open-projector/ in jsdom
+ *                      against fixture data
+ * ======================================================================== */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+const ROOT = path.resolve(__dirname, '..');
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const E = require(path.join(ROOT, 'scripts/events-data.js'));
+const P = require(path.join(ROOT, 'scripts/event-caption-parser.js'));
+
+let passed = 0, failed = 0;
+const pending = [];
+function test(name, fn) {
+  pending.push(async () => {
+    try { await fn(); passed++; console.log('  ✓ ' + name); }
+    catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message || e)); }
+  });
+}
+function section(name) { pending.push(async () => console.log('\n' + name)); }
+
+/* ── A. data layer ─────────────────────────────────────────────────────── */
+section('A. data layer');
+const NOW = new Date(2026, 11, 9, 12, 0); // Wed 9 Dec 2026, noon
+
+test('last Tuesday of the month', () => {
+  assert.strictEqual(E.isoLocal(E.lastTuesday(2026, 11)).slice(0, 10), '2026-12-29');
+  assert.strictEqual(E.isoLocal(E.lastTuesday(2027, 0)).slice(0, 10), '2027-01-26');
+  assert.strictEqual(E.isoLocal(E.lastTuesday(2027, 1)).slice(0, 10), '2027-02-23');
+});
+
+test('empty data still lists the standing Open Projector schedule', () => {
+  const list = E.build({ events: [] }, NOW);
+  assert.ok(list.length >= 3);
+  assert.ok(list.every((ev) => ev.series === 'open-projector' && ev.generated));
+  assert.strictEqual(list[0].start, '2026-12-29T18:00');
+  assert.strictEqual(list[0].end, '2026-12-29T21:00');
+  assert.strictEqual(list[0].venue, 'Social, Copeland Park');
+});
+
+test('an Open Projector entry replaces that month\'s generated session', () => {
+  const list = E.build({ events: [{ series: 'open-projector', start: '2027-01-20T19:00', flag: 'Special edition' }] }, NOW);
+  const jan = list.filter((ev) => ev.series === 'open-projector' && ev.start.startsWith('2027-01'));
+  assert.strictEqual(jan.length, 1);
+  assert.strictEqual(jan[0].start, '2027-01-20T19:00');
+  assert.strictEqual(jan[0].end, '2027-01-20T21:00', 'series end time fills a blank end');
+  assert.strictEqual(jan[0].generated, false);
+});
+
+test('a cancelled session hides the generated one and is skipped as "next"', () => {
+  const list = E.build({ events: [{ series: 'open-projector', start: '2026-12-29', status: 'cancelled' }] }, NOW);
+  const dec = list.filter((ev) => ev.start.startsWith('2026-12'));
+  assert.strictEqual(dec.length, 1);
+  assert.strictEqual(dec[0].status, 'cancelled');
+  assert.strictEqual(E.nextOf(list, 'open-projector').start, '2027-01-26T18:00');
+});
+
+test('finished and hidden events drop off; includePast keeps finished', () => {
+  const data = { events: [
+    { series: 'mixed-signals', start: '2026-11-11T18:00' },
+    { series: 'mixed-signals', start: '2027-01-14T18:00', visible: false },
+    { series: 'mixed-signals', start: '2027-01-15T18:00' }
+  ] };
+  const ms = E.build(data, NOW).filter((ev) => ev.series === 'mixed-signals');
+  assert.deepStrictEqual(ms.map((ev) => ev.start), ['2027-01-15T18:00']);
+  assert.strictEqual(E.build(data, NOW, { includePast: true }).filter((ev) => ev.series === 'mixed-signals').length, 2);
+});
+
+test('an event still running counts as upcoming', () => {
+  const at = new Date(2026, 11, 29, 19, 30);
+  assert.strictEqual(E.nextOf(E.build({ events: [] }, at), 'open-projector').start, '2026-12-29T18:00');
+});
+
+test('end time forms: full, bare HH:MM, blank, and before start', () => {
+  assert.strictEqual(E.normalise({ series: 'one-off', start: '2027-02-01T19:00', end: '2027-02-01T23:00' }).end, '2027-02-01T23:00');
+  assert.strictEqual(E.normalise({ series: 'one-off', start: '2027-02-01T19:00', end: '22:30' }).end, '2027-02-01T22:30');
+  assert.strictEqual(E.normalise({ series: 'one-off', start: '2027-02-01T19:00' }).end, '2027-02-01T22:00');
+  assert.strictEqual(E.normalise({ series: 'mixed-signals', start: '2027-02-01T21:00' }).end, '2027-02-02T00:00');
+});
+
+test('invalid dates are rejected', () => {
+  assert.strictEqual(E.normalise({ start: '2027-02-31T18:00' }), null);
+  assert.strictEqual(E.normalise({ start: 'next tuesday' }), null);
+  assert.strictEqual(E.normalise({}), null);
+});
+
+test('one-off defaults, featured pick, unknown series falls back to one-off', () => {
+  const list = E.build({ events: [
+    { series: 'nope', title: 'Glitch Night', start: '2027-01-02T19:00', venue: 'Somewhere' },
+    { series: 'one-off', title: 'Launch', start: '2027-02-02T19:00', featured: true }
+  ] }, NOW);
+  const g = list.find((ev) => ev.title === 'Glitch Night');
+  assert.strictEqual(g.series, 'one-off');
+  assert.strictEqual(g.address, '', 'no series address under a custom venue');
+  assert.strictEqual(E.featuredOf(list).title, 'Launch');
+  assert.strictEqual(E.featuredOf(E.build({ events: [] }, NOW)).start, '2026-12-29T18:00');
+});
+
+test('London offset follows BST', () => {
+  assert.strictEqual(E.londonOffset(new Date(2027, 0, 26, 18)), '+00:00');
+  assert.strictEqual(E.londonOffset(new Date(2027, 6, 27, 18)), '+01:00');
+  assert.strictEqual(E.londonOffset(new Date(2027, 2, 28, 0, 30)), '+00:00'); // before 01:00 UTC switch
+  assert.strictEqual(E.londonOffset(new Date(2027, 2, 28, 3)), '+01:00');
+  assert.strictEqual(E.londonOffset(new Date(2027, 9, 31, 3)), '+00:00');
+});
+
+test('JSON-LD Event', () => {
+  const ev = E.normalise({ series: 'open-projector', start: '2027-07-27T18:00', status: 'postponed' });
+  const ld = E.jsonLd(ev);
+  assert.strictEqual(ld['@type'], 'SocialEvent');
+  assert.strictEqual(ld.startDate, '2027-07-27T18:00:00+01:00');
+  assert.strictEqual(ld.eventStatus, 'https://schema.org/EventPostponed');
+  assert.strictEqual(ld.location.name, 'Social, Copeland Park');
+  assert.ok(ld.image[0].startsWith('https://phreaking.co.uk/'));
+  assert.strictEqual(ld.url, 'https://phreaking.co.uk/open-projector/');
+  assert.ok(ld.offers.url.startsWith('https://www.eventbrite'));
+});
+
+test('date parts', () => {
+  const d = E.dateParts(E.normalise({ series: 'mixed-signals', start: '2027-01-14T18:00' }));
+  assert.strictEqual(d.long, 'Thursday 14th January 2027');
+  assert.strictEqual(d.time, '18:00–20:00');
+  assert.strictEqual(d.dow + d.day + d.mon, 'THU14JAN');
+});
+
+/* ── B. caption parser ─────────────────────────────────────────────────── */
+section('B. caption parser');
+const PNOW = { now: NOW };
+
+test('Open Projector header style', () => {
+  const r = P.parse('OPEN PROJECTOR #13 -- 27.01.27\nShow us what you have been making! 18:00 - 21:00\n📍 Social, Copeland Park\nSE15 3SN\nRSVP: eventbrite.co.uk/e/open-projector-123 #computationalart',
+    { now: NOW, url: 'https://www.instagram.com/p/DAbc123xyz/?igsh=foo' });
+  assert.strictEqual(r.series, 'open-projector');
+  assert.strictEqual(r.title, 'Open Projector #13');
+  assert.strictEqual(r.start, '2027-01-27T18:00');
+  assert.strictEqual(r.end, '2027-01-27T21:00');
+  assert.strictEqual(r.venue, 'Social, Copeland Park');
+  assert.strictEqual(r.address, 'SE15 3SN');
+  assert.strictEqual(r.rsvpUrl, 'https://eventbrite.co.uk/e/open-projector-123');
+  assert.strictEqual(r.instagramUrl, 'https://www.instagram.com/p/DAbc123xyz/');
+  assert.ok(r.summary.includes('#13'), 'session number survives hashtag stripping');
+  assert.ok(!r.summary.includes('#computationalart'));
+  assert.deepStrictEqual(r.notes, []);
+});
+
+test('Mixed Signals in words, 12-hour range, collaborator label, link in bio', () => {
+  const r = P.parse('Mixed Signals is back! Wednesday 14th January, 6-8pm, with KCL Createch.\nLocation: Room MAC302, Macadam Building\nSign up link in bio ✨', PNOW);
+  assert.strictEqual(r.series, 'mixed-signals');
+  assert.strictEqual(r.start, '2027-01-14T18:00', 'year inferred forward');
+  assert.strictEqual(r.end, '2027-01-14T20:00');
+  assert.strictEqual(r.flag, 'with KCL Createch');
+  assert.strictEqual(r.venue, 'Room MAC302, Macadam Building');
+  assert.ok(r.notes.some((n) => /link in bio/.test(n)));
+});
+
+test('one-off with emoji title, single start time, ticket host', () => {
+  const r = P.parse('🌀 Glitch Textiles Workshop 🌀\nJoin artist Sam for a hands-on session on Sat 7 Feb from 2pm.\n📍 Peckham Levels\n🎟 tickets: https://www.tickettailor.com/events/phreaking/123', PNOW);
+  assert.strictEqual(r.series, 'one-off');
+  assert.strictEqual(r.title, 'Glitch Textiles Workshop');
+  assert.strictEqual(r.kind, 'Workshop');
+  assert.strictEqual(r.start, '2027-02-07T14:00');
+  assert.strictEqual(r.end, '');
+  assert.strictEqual(r.venue, 'Peckham Levels');
+  assert.ok(r.rsvpUrl.includes('tickettailor'));
+});
+
+test('month-first date and dotted times', () => {
+  const r = P.parse('Save the date!\nPhreaking film night\nMarch 3rd 7.30pm–10pm', PNOW);
+  assert.strictEqual(r.title, 'Phreaking film night');
+  assert.strictEqual(r.kind, 'Screening');
+  assert.strictEqual(r.start, '2027-03-03T19:30');
+  assert.strictEqual(r.end, '2027-03-03T22:00');
+});
+
+test('a date later this month keeps this year; ISO dates; 24h single time', () => {
+  assert.strictEqual(P.parse('Open Projector 29th December', PNOW).start, '2026-12-29');
+  assert.strictEqual(P.parse('Talk on 2027-04-02, doors 19:00', PNOW).start, '2027-04-02T19:00');
+});
+
+test('nothing to read gives blanks and notes, never a guess', () => {
+  const r = P.parse('no date here, just vibes', PNOW);
+  assert.strictEqual(r.start, '');
+  assert.ok(r.notes.some((n) => /No date/.test(n)));
+});
+
+test('numbers that are not times are not read as times', () => {
+  const r = P.parse('Open Projector, 26.01.27. Bring 2-3 friends!', PNOW);
+  assert.strictEqual(r.start, '2027-01-26');
+});
+
+test('"special edition" mid-sentence becomes the label', () => {
+  assert.strictEqual(P.parse('OPEN PROJECTOR #14 -- 23.02.27\nSPECIAL EDITION at the Southbank Centre! 18:30 - 21:30', PNOW).flag, 'Special edition');
+});
+
+test('Instagram link forms', () => {
+  assert.strictEqual(P.normaliseInstagramUrl('instagram.com/reel/Cx_9-a/'), 'https://www.instagram.com/reel/Cx_9-a/');
+  assert.strictEqual(P.normaliseInstagramUrl('https://www.instagram.com/phreaking_collective/p/AbC/'), 'https://www.instagram.com/p/AbC/');
+  assert.strictEqual(P.normaliseInstagramUrl('https://example.com'), '');
+});
+
+/* ── C. pages ──────────────────────────────────────────────────────────── */
+section('C. pages and data files');
+const TAB_PAGES = {
+  'events/index.html': '/events/',
+  'mixed-signals/index.html': '/mixed-signals/',
+  'open-projector/index.html': '/open-projector/',
+  'past-events/index.html': '/past-events/'
+};
+Object.entries(TAB_PAGES).forEach(([file, current]) => {
+  test(file + ': tab strip with the right tab current', () => {
+    const html = read(file);
+    const nav = /<nav class="ev-tabs"[\s\S]*?<\/nav>/.exec(html);
+    assert.ok(nav, 'no .ev-tabs nav');
+    const cur = [...nav[0].matchAll(/<a href="([^"]+)"([^>]*)>/g)].filter((m) => /aria-current="page"/.test(m[2]));
+    assert.strictEqual(cur.length, 1);
+    assert.strictEqual(cur[0][1], current);
+    assert.ok(/href="\/styles\/events\.css"/.test(html), 'events.css not linked');
+    assert.ok(new RegExp('data-sidebar-active="' + current.replace(/\//g, '\\/') + '"').test(html), 'sidebar hint');
+  });
+});
+
+['mixed-signals', 'open-projector'].forEach((series) => {
+  test(series + ': next-event hooks, script order, no hard-coded dates', () => {
+    const html = read(series + '/index.html');
+    assert.ok(html.includes('data-next-series="' + series + '"'));
+    ['heading', 'date', 'flag', 'location', 'rsvp', 'map'].forEach((k) => assert.ok(html.includes('data-next="' + k + '"'), 'missing data-next=' + k));
+    assert.ok(html.indexOf('src="/scripts/events-data.js"') > 0 && html.indexOf('src="/scripts/events-data.js"') < html.indexOf('src="/scripts/series-next.js"'));
+    assert.ok(!/SPECIAL_EVENT/.test(html));
+    assert.ok(!/11th November 2026/.test(html));
+    assert.ok(!/mapsdirections\.info/.test(html));
+  });
+});
+
+test('sidebar: events links to /events/ with its pages listed', () => {
+  const html = read('partials/sidebar.html');
+  assert.ok(html.includes('href="https://phreaking.co.uk/events/"'));
+  assert.ok(!/<details>/.test(html));
+  ['mixed-signals', 'open-projector', 'past-events'].forEach((p) => assert.ok(html.includes('/' + p + '/')));
+});
+
+test('data files parse and every entry normalises', () => {
+  const up = JSON.parse(read('json/upcoming-events.json'));
+  assert.ok(Array.isArray(up.events));
+  up.events.forEach((e) => assert.ok(E.normalise(e), 'bad entry ' + JSON.stringify(e)));
+  assert.ok(Array.isArray(JSON.parse(read('json/instagram-drafts.json')).drafts));
+});
+
+test('sitemap lists /events/', () => assert.ok(read('sitemap.xml').includes('https://phreaking.co.uk/events/')));
+
+test('editor loads the upcoming module and its dependencies in order', () => {
+  const html = read('jsonedit.html');
+  const a = html.indexOf('/scripts/events-data.js'), b = html.indexOf('/scripts/event-caption-parser.js'), c = html.indexOf('/scripts/jsonedit-upcoming.js');
+  assert.ok(a > 0 && a < c && b < c);
+  assert.ok(html.includes('id="upModal"') && html.includes('openUpModal()'));
+});
+
+/* ── D. rendering in jsdom ─────────────────────────────────────────────── */
+section('D. rendering (jsdom)');
+let JSDOM;
+try { ({ JSDOM } = require(path.join(__dirname, 'node_modules/jsdom'))); } catch (e) { JSDOM = null; }
+
+function day(offsetDays, time) {
+  const d = new Date(); d.setDate(d.getDate() + offsetDays);
+  return E.isoLocal(d).slice(0, 10) + (time ? 'T' + time : '');
+}
+
+async function renderPage(file, data, scripts) {
+  const html = read(file).replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, '');
+  const dom = new JSDOM(html, { url: 'https://phreaking.co.uk/' + file.replace('index.html', ''), runScripts: 'outside-only' });
+  const w = dom.window;
+  w.fetch = (url) => Promise.resolve({
+    ok: true, status: 200,
+    json: () => Promise.resolve(JSON.parse(JSON.stringify(data)))
+  });
+  w.console.warn = () => {};
+  scripts.forEach((s) => w.eval(read(s)));
+  await new Promise((r) => setTimeout(r, 20));
+  return w.document;
+}
+
+const FIXTURE = { events: [
+  { id: 'gn', series: 'one-off', title: 'Glitch <Night>', kind: 'Performance', start: day(5, '19:00'), end: day(5, '23:00'),
+    venue: 'The Room', address: '1 Road, London E1 1AA', rsvpUrl: 'https://ra.co/x', instagramUrl: 'https://www.instagram.com/p/abc/' },
+  { id: 'ms', series: 'mixed-signals', title: 'Mixed Signals #9', start: day(12, '18:00'), flag: 'with KCL Createch',
+    venue: 'Room MAC302, Macadam Building', address: "King's College London, Strand, London WC2R 2LS", rsvpUrl: 'https://share.outr-connect.com/e/1' },
+  { id: 'old', series: 'one-off', title: 'Old Thing', start: day(-3, '19:00') },
+  { id: 'js', series: 'one-off', title: 'Bad link', start: day(20, '19:00'), rsvpUrl: 'javascript:alert(1)' }
+] };
+
+test('/events/: next up, list, series cards, count, escaping, JSON-LD', async () => {
+  if (!JSDOM) throw new Error('jsdom missing: run npm install in dev-tools');
+  const doc = await renderPage('events/index.html', FIXTURE, ['scripts/calendar.js', 'scripts/events-data.js', 'scripts/events-page.js']);
+  const next = doc.querySelector('#ev-next .ev-next');
+  assert.ok(next, 'no featured card');
+  assert.ok(next.querySelector('h3').textContent === 'Glitch <Night>', 'title escaped and shown');
+  assert.ok(!doc.querySelector('#ev-next night'), 'no injected element');
+  assert.ok(next.querySelector('a[href="https://ra.co/x"]'));
+  const rows = [...doc.querySelectorAll('#ev-list .ev-row')];
+  assert.ok(rows.length >= 3);
+  assert.ok(!doc.body.textContent.includes('Old Thing'), 'finished event hidden');
+  assert.ok(!doc.querySelector('a[href^="javascript:"]'), 'unsafe link dropped');
+  assert.ok(!doc.getElementById('ev-list-section').hidden);
+  assert.ok(/Next: /.test(doc.querySelector('[data-series-next="mixed-signals"]').textContent));
+  assert.ok(+doc.querySelector('[data-ev-count]').textContent >= 3);
+  const ld = [...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)).find((j) => j['@graph']);
+  assert.ok(ld && ld['@graph'].length === rows.length + 1);
+});
+
+test('/events/: no data file still shows Open Projector', async () => {
+  if (!JSDOM) throw new Error('jsdom missing');
+  const doc = await renderPage('events/index.html', { events: [] }, ['scripts/events-data.js', 'scripts/events-page.js']);
+  assert.ok(/Open Projector/.test(doc.querySelector('#ev-next h3').textContent));
+  assert.ok(/to be announced/.test(doc.querySelector('[data-series-next="mixed-signals"]').textContent));
+});
+
+test('/mixed-signals/: next session filled from data', async () => {
+  if (!JSDOM) throw new Error('jsdom missing');
+  const doc = await renderPage('mixed-signals/index.html', FIXTURE, ['scripts/events-data.js', 'scripts/series-next.js']);
+  const date = doc.querySelector('[data-next="date"]');
+  assert.strictEqual(date.getAttribute('datetime'), day(12, '18:00'));
+  assert.ok(/18:00 - 20:00$/.test(date.textContent));
+  assert.ok(/with KCL Createch/.test(doc.querySelector('[data-next="heading"]').textContent));
+  assert.strictEqual(doc.querySelector('[data-next="rsvp"]').getAttribute('href'), 'https://share.outr-connect.com/e/1');
+  assert.ok(doc.querySelector('[data-next="map"]').getAttribute('src').includes('Macadam'));
+  assert.strictEqual(doc.querySelector('[data-next="map-block"]').hidden, false);
+});
+
+test('/mixed-signals/: nothing scheduled says "to be announced"', async () => {
+  if (!JSDOM) throw new Error('jsdom missing');
+  const doc = await renderPage('mixed-signals/index.html', { events: [] }, ['scripts/events-data.js', 'scripts/series-next.js']);
+  assert.ok(/to be announced/i.test(doc.querySelector('[data-next="heading"]').textContent));
+  assert.ok(doc.querySelector('[data-next="map-block"]').hidden);
+  assert.ok(doc.querySelector('[data-next="rsvp"]').href.includes('instagram.com'));
+});
+
+test('/open-projector/: automatic date, and a special edition glows', async () => {
+  if (!JSDOM) throw new Error('jsdom missing');
+  let doc = await renderPage('open-projector/index.html', { events: [] }, ['scripts/events-data.js', 'scripts/series-next.js']);
+  const auto = E.nextOf(E.build({ events: [] }, new Date()), 'open-projector');
+  assert.strictEqual(doc.querySelector('[data-next="date"]').getAttribute('datetime'), auto.start);
+  assert.ok(!doc.querySelector('[data-next="block"]').classList.contains('is-special'));
+
+  const special = { events: [{ series: 'open-projector', start: day(2, '19:00') }] };
+  doc = await renderPage('open-projector/index.html', special, ['scripts/events-data.js', 'scripts/series-next.js']);
+  assert.ok(doc.querySelector('[data-next="block"]').classList.contains('is-special'));
+  assert.strictEqual(doc.querySelector('[data-next="flag"]').textContent, 'Special edition');
+});
+
+(async () => {
+  for (const t of pending) await t();
+  console.log('\n' + passed + ' passed, ' + failed + ' failed');
+  process.exit(failed ? 1 : 0);
+})();

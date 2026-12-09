@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/styles/sidebar.css">
   <link rel="stylesheet" href="/styles/stylesIndex.css" />
   <link rel="stylesheet" href="/styles/static-pages.css">
+  <link rel="stylesheet" href="/styles/events.css">
   <link rel="icon" href="/assets/PhreakingLogoSquare_white.ico" sizes="any">
 
   <link rel="canonical" href="https://phreaking.co.uk/mixed-signals/">
@@ -19,10 +20,16 @@
 
 <body>
 
-  <div data-sidebar data-sidebar-active="open-projector.html"></div>
+  <div data-sidebar data-sidebar-active="/mixed-signals/"></div>
 
   <main class="layout" role="main">
     <section class="right">
+      <nav class="ev-tabs" aria-label="Events">
+        <a href="/events/">Upcoming <span class="ev-tabs__badge" data-ev-count></span></a>
+        <a href="/mixed-signals/" aria-current="page">Mixed Signals</a>
+        <a href="/open-projector/">Open Projector</a>
+        <a href="/past-events/">Archive</a>
+      </nav>
       <!-- TEMP BANNER — remove after 17th -->
       <!-- <div role="status" style="background:#ffd24d;color:#1a1a1a;padding:12px 16px;margin-bottom:16px;border-radius:6px;font-weight:600;text-align:center;"> -->
         <!-- ⚠️ This month's session is delayed until Wednesday 17th. -->
@@ -36,29 +43,30 @@
          The sessions encourage collaboration and experimental approaches to digital tools. 
       </p>
 
-      <h4>Next Mixed Signals event: Wednesday 11th November 2026, with KCL Createch</h4>
+      <!-- The next session is filled in from /json/upcoming-events.json by
+           /scripts/series-next.js: add or change it in jsonedit.html ("📅 Upcoming"),
+           not here. The text below is only what shows if that script cannot run. -->
+      <h4 data-next="heading">Next Mixed Signals event: see the <a href="/events/">events page</a></h4>
 
-      <section class="meta">
-        <div class="meta-block">
+      <section class="meta" data-next-series="mixed-signals">
+        <div class="meta-block" data-next="block">
           <h2>Date</h2>
-          <p><span id="dates-text">11th November 2026, 18:00 - 20:00</span></p>
+          <p><time id="dates-text" data-next="date">Monthly, 18:00 - 20:00</time></p>
+          <p class="ev-next-flag" data-next="flag"></p>
           <button id="addCal" class="btn" type="button" onclick="window.location.href='/calendar/index.html'">+ Add to calendar</button>
           <br><br>
-          <a href="https://share.outr-connect.com/event/6aeb91bbaff26b2d63e67002">Sign up here</a>
+          <a data-next="rsvp" href="https://www.instagram.com/phreaking_collective/">Follow @phreaking_collective for dates</a>
 
         </div>
         <div class="meta-block">
           <h2>Location</h2>
-          <p>Room MAC302, Macadam Building<br>King’s College London, Strand<br>London WC2R 2LS</p>
+          <p data-next="location">Announced with each session</p>
         </div>
-        <div class="meta-block">
+        <div class="meta-block" data-next="map-block" hidden>
           <h2>Map</h2>
-        <div class="meta-block"> <h2></h2> 
-                  <!-- optional mini “map strip”—swap the src if you want to use the poster’s band -->
           <div style="width: 100%">
-      <iframe width="100%" height="100%" frameborder="10" scrolling="no" marginheight="0" marginwidth="0"  src="https://www.google.com/maps?q=Macadam+Building,+King%27s+College+London,+Strand,+London+WC2R+2LS&output=embed" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <iframe data-next="map" width="100%" height="100%" frameborder="0" scrolling="no" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Map of the next Mixed Signals venue"></iframe>
           </div>
-    </div>
         </div>
       </section>
 
@@ -126,6 +134,8 @@
   <script defer src="/scripts/site-gallery.js"></script>
   <script defer src="/scripts/gallery.js"></script>
   <script defer src="/scripts/calendar.js"></script>
+  <script defer src="/scripts/events-data.js"></script>
+  <script defer src="/scripts/series-next.js"></script>
 </body>
 
 </html>

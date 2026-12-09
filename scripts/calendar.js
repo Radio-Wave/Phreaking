@@ -116,6 +116,21 @@
     downloadIcs(icsContent, filename);
   }
 
+  // Shared with /scripts/events-page.js: one .ics per upcoming event.
+  // start/end are Date objects holding London wall-clock time.
+  window.PCCalendar = {
+    download(options) {
+      const icsContent = buildIcsContent({
+        summary: options.summary,
+        location: options.location || "",
+        timezone: options.timezone || "Europe/London",
+        startDate: options.start,
+        endDate: options.end,
+      });
+      downloadIcs(icsContent, `${slugifyFilename(options.summary)}.ics`);
+    },
+  };
+
   const addCalButton = document.getElementById("addCal");
   if (addCalButton) {
     addCalButton.addEventListener("click", handleAddToCalendarClick);
