@@ -259,7 +259,9 @@
 
     var urls = findUrls(text).filter(function (u) { return !/instagram\.com/i.test(u); });
     var rsvp = urls.filter(function (u) { return TICKET_HOSTS.test(u); })[0] || '';
-    if (!rsvp && /link in bio/i.test(flat)) notes.push('Tickets are "link in bio": paste the link by hand.');
+    var links = urls.filter(function (u) { return u !== rsvp; }).slice(0, 4)
+      .map(function (u) { return { label: '', url: u }; });
+    if (!rsvp && /link in bio/i.test(flat)) notes.push('The post says "link in bio": paste that link into "Ticket / RSVP link" or "More links".');
 
     var igUrl = normaliseInstagramUrl(opts.url);
     var flagMatch = /\b(special edition)\b/i.exec(text) ||
@@ -275,6 +277,7 @@
       venue: venue ? venue.venue : '',
       address: venue ? venue.address : '',
       rsvpUrl: rsvp,
+      links: links,
       summary: cleanSummary(text),
       instagramUrl: igUrl,
       notes: notes

@@ -11,6 +11,7 @@
  *     <p data-next="flag"></p>                 "Special edition" / "with KCL Createch"
  *     <p data-next="location">…</p>            venue + address
  *     <a data-next="rsvp">…</a>                ticket link (hidden when there is none)
+ *     <p data-next="links"></p>                the event's extra links, if any
  *     <iframe data-next="map">                 Google Maps embed for the venue
  *     <div data-next="block">                  gets .is-special for a one-off date
  *
@@ -64,6 +65,7 @@
         el.target = '_blank';
         el.rel = 'noopener';
       });
+      each('links', function (el) { el.textContent = ''; el.hidden = true; });
       each('map-block', function (el) { el.hidden = true; });
       return;
     }
@@ -90,6 +92,18 @@
       } else {
         el.hidden = true;
       }
+    });
+    each('links', function (el) {
+      el.textContent = '';
+      ev.links.forEach(function (l) {
+        var a = document.createElement('a');
+        a.className = 'ev-btn ev-btn--sm';
+        a.href = l.url;
+        a.textContent = l.label + ' ↗';
+        if (!/^\//.test(l.url)) { a.target = '_blank'; a.rel = 'noopener'; }
+        el.appendChild(a);
+      });
+      el.hidden = !ev.links.length;
     });
     var query = E.mapQuery(ev);
     each('map-block', function (el) { el.hidden = !query; });

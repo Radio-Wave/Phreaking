@@ -211,7 +211,9 @@
 .ev-row__title { display: block; margin: .1rem 0 .2rem; color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; }
 a.ev-row__title:hover { text-decoration: underline; text-underline-offset: .18em; }
 .ev-row__meta { color: var(--muted, #cfcfcf); font-size: 13px; }
-.ev-row__actions { display: flex; gap: .5rem; }
+.ev-next-links { display: flex; flex-wrap: wrap; gap: .5rem; margin: .9rem 0 0; }
+.ev-next-links[hidden] { display: none; }
+.ev-row__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .ev-row.is-cancelled .ev-row__title,
 .ev-row.is-cancelled .ev-row__day { text-decoration: line-through; opacity: .55; }
 

@@ -34,6 +34,11 @@
       out.push('<a class="ev-btn ev-btn--solid' + sm + '" href="' + esc(safeUrl(ev.rsvpUrl)) +
         '" target="_blank" rel="noopener">' + esc(ev.rsvpLabel || 'RSVP') + ' ↗</a>');
     }
+    (ev.links || []).forEach(function (l) {
+      if (!safeUrl(l.url)) return;
+      out.push('<a class="ev-btn' + sm + '" href="' + esc(safeUrl(l.url)) + '"' +
+        (/^\//.test(l.url) ? '' : ' target="_blank" rel="noopener"') + '>' + esc(l.label) + ' ↗</a>');
+    });
     out.push('<button class="ev-btn' + sm + '" type="button" data-ev-cal="' + idx +
       '" aria-label="Add ' + esc(ev.title) + ' to your calendar">+ Calendar</button>');
     if (!small && safeUrl(ev.instagramUrl)) {
@@ -73,7 +78,7 @@
 
   function rowHTML(ev, idx) {
     var d = E.dateParts(ev);
-    var href = ev.seriesPage || safeUrl(ev.rsvpUrl) || safeUrl(ev.instagramUrl);
+    var href = ev.seriesPage || safeUrl(ev.rsvpUrl) || safeUrl((ev.links[0] || {}).url) || safeUrl(ev.instagramUrl);
     var ext = !ev.seriesPage && href ? ' target="_blank" rel="noopener"' : '';
     var title = href
       ? '<a class="ev-row__title" href="' + esc(href) + '"' + ext + '>' + esc(ev.title) + '</a>'

@@ -273,6 +273,7 @@
       fieldHTML('Address', '<input id="up_address" value="' + h(raw.address || '') + '">') +
       fieldHTML('Ticket / RSVP link', '<input id="up_rsvpUrl" value="' + h(raw.rsvpUrl || '') + '" placeholder="https://…">') +
       fieldHTML('Button text', '<input id="up_rsvpLabel" value="' + h(raw.rsvpLabel || '') + '">') +
+      '<div class="up-span2">' + linksHTML(raw.links) + '</div>' +
       '<div class="up-span2">' + fieldHTML('Description', '<textarea id="up_summary" rows="5">' + h(raw.summary || '') + '</textarea>') + '</div>' +
       fieldHTML('Poster image', '<input id="up_image" value="' + h(raw.image || '') + '" placeholder="/assets/events/…">' +
         '<label class="btn btn-ghost btn-sm up-file">↑ Upload image<input type="file" accept="image/*" onchange="upImageFile(event)"></label>',
@@ -293,6 +294,51 @@
         '<button type="button" class="btn btn-primary" onclick="upSave()">Save to list</button>' +
       '</div>';
   }
+
+  /* "More links": label + URL rows, shown as extra buttons beside the ticket link. */
+  function linkRowHTML(l) {
+    l = l || {};
+    return '<div class="up-linkrow">' +
+      '<input class="up-link-label" placeholder="Button text, e.g. Zine, Playlist, Info" value="' + h(l.label || '') + '">' +
+      '<input class="up-link-url" placeholder="https://…" value="' + h(l.url || '') + '">' +
+      '<button type="button" class="btn btn-ghost btn-sm" title="Remove link" onclick="upRemoveLink(this)">✕</button>' +
+    '</div>';
+  }
+  function linksHTML(links) {
+    links = Array.isArray(links) ? links : [];
+    return '<div class="up-field"><label>More links</label><div id="up_links">' +
+      links.map(linkRowHTML).join('') + '</div>' +
+      '<button type="button" class="btn btn-ghost btn-sm" id="up_addLink" onclick="upAddLink()"' +
+        (links.length >= E.MAX_LINKS ? ' hidden' : '') + '>+ Add link</button>' +
+      '<small>For the "link in bio" link, a form, a zine or a playlist. Each one becomes a button next to the ticket link. Button text is optional.</small></div>';
+  }
+  function readLinks() {
+    var out = [];
+    document.querySelectorAll('#up_links .up-linkrow').forEach(function (row) {
+      var url = row.querySelector('.up-link-url').value.trim();
+      var label = row.querySelector('.up-link-label').value.trim();
+      if (url && !/^(https?:\/\/|\/)/i.test(url)) url = 'https://' + url;
+      if (url) out.push(label ? { label: label, url: url } : { url: url });
+    });
+    return out;
+  }
+  function syncLinkButton() {
+    var btn = $('up_addLink');
+    if (btn) btn.hidden = document.querySelectorAll('#up_links .up-linkrow').length >= E.MAX_LINKS;
+  }
+  window.upAddLink = function () {
+    var box = $('up_links');
+    box.insertAdjacentHTML('beforeend', linkRowHTML());
+    var row = box.lastElementChild;
+    row.querySelectorAll('input').forEach(function (el) { el.addEventListener('input', updatePreview); });
+    row.querySelector('.up-link-url').focus();
+    syncLinkButton();
+  };
+  window.upRemoveLink = function (btn) {
+    btn.closest('.up-linkrow').remove();
+    syncLinkButton();
+    updatePreview();
+  };
 
   function seriesPlaceholders() {
     var s = E.SERIES[$('up_series').value] || E.SERIES['one-off'];
@@ -326,6 +372,8 @@
         raw.end = E.isoLocal(nd).slice(0, 10) + 'T' + e;
       }
     }
+    var links = readLinks();
+    if (links.length) raw.links = links;
     if ($('up_featured').checked) raw.featured = true;
     if (!$('up_visible').checked) raw.visible = false;
     return raw;
@@ -342,6 +390,7 @@
     el.innerHTML = '<b>Shows as:</b> ' + h(d.long) + ' · ' + h(d.time) + ' · <b>' + h(ev.title) + '</b>' +
       (ev.flag ? ' · ' + h(ev.flag) : '') + ' · ' + h(ev.venue || 'venue TBA') +
       (ev.rsvpUrl ? ' · ' + h(ev.rsvpLabel) + ' ↗' : ' · no ticket link') +
+      ev.links.map(function (l) { return ' · ' + h(l.label) + ' ↗'; }).join('') +
       (past ? '<br><span class="up-warn">This date has passed, so it will not show on the site.</span>' : '');
   }
 
@@ -563,6 +612,7 @@
       start: parsed.start, end: parsed.end, venue: parsed.venue, address: parsed.address,
       rsvpUrl: parsed.rsvpUrl, summary: parsed.summary, instagramUrl: parsed.instagramUrl
     };
+    if (parsed.links.length) raw.links = parsed.links;
     // Series events get their usual description from the site; keep the caption
     // only for one-offs, where it is the only description there is.
     if (parsed.series !== 'one-off') raw.summary = '';

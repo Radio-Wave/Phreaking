@@ -154,6 +154,24 @@
     return str(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   }
 
+  /* Extra links: [{label, url}] -> only http(s) or site-relative URLs, at most
+   * MAX_LINKS, labelled with the host name when no label was given. */
+  var MAX_LINKS = 4;
+  function linkLabel(url) {
+    var m = /^https?:\/\/(?:www\.)?([^\/?#]+)/i.exec(url);
+    return m ? m[1] : 'More info';
+  }
+  function normaliseLinks(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function (l) {
+      var url = str(l && l.url);
+      if (!/^(https?:\/\/|\/)/i.test(url) || out.length >= MAX_LINKS) return;
+      out.push({ label: str(l.label) || linkLabel(url), url: url });
+    });
+    return out;
+  }
+
   /* Raw JSON entry -> normalised event with series defaults applied. Returns null
    * for an entry that cannot be placed in time. */
   function normalise(raw) {
@@ -187,6 +205,7 @@
       address: str(raw.address) || (str(raw.venue) ? '' : s.address),
       rsvpUrl: str(raw.rsvpUrl) || s.rsvpUrl,
       rsvpLabel: str(raw.rsvpLabel) || s.rsvpLabel,
+      links: normaliseLinks(raw.links),
       image: str(raw.image) || s.image,
       imageAlt: str(raw.imageAlt) || (str(raw.image) ? title : s.imageAlt),
       instagramUrl: str(raw.instagramUrl),
@@ -361,6 +380,9 @@
     londonOffset: londonOffset,
     slugify: slugify,
     normalise: normalise,
+    normaliseLinks: normaliseLinks,
+    linkLabel: linkLabel,
+    MAX_LINKS: MAX_LINKS,
     recurring: recurring,
     build: build,
     nextOf: nextOf,

@@ -136,6 +136,16 @@ test('date parts', () => {
 });
 
 /* ── B. caption parser ─────────────────────────────────────────────────── */
+test('extra links: unsafe dropped, host as default label, capped', () => {
+  const ev = E.normalise({ start: '2027-01-14T19:00', links: [
+    { url: 'https://www.linktr.ee/phreaking' }, { label: 'Zine', url: '/assets/zine.pdf' },
+    { label: 'Bad', url: 'javascript:alert(1)' }, { url: '' }, 'junk',
+    { url: 'https://a.co' }, { url: 'https://b.co' }, { url: 'https://c.co' }] });
+  assert.deepStrictEqual(ev.links.slice(0, 2), [{ label: 'linktr.ee', url: 'https://www.linktr.ee/phreaking' }, { label: 'Zine', url: '/assets/zine.pdf' }]);
+  assert.strictEqual(ev.links.length, E.MAX_LINKS);
+  assert.deepStrictEqual(E.normalise({ start: '2027-01-14' }).links, []);
+});
+
 section('B. caption parser');
 const PNOW = { now: NOW };
 
@@ -163,6 +173,13 @@ test('Mixed Signals in words, 12-hour range, collaborator label, link in bio', (
   assert.strictEqual(r.flag, 'with KCL Createch');
   assert.strictEqual(r.venue, 'Room MAC302, Macadam Building');
   assert.ok(r.notes.some((n) => /link in bio/.test(n)));
+  assert.deepStrictEqual(r.links, []);
+});
+
+test('links that are not tickets become extra links', () => {
+  const r = P.parse('Glitch Night 14.01.27 19:00\nTickets: https://ra.co/events/1\nZine: https://phreaking.co.uk/zine and https://www.instagram.com/p/x/', PNOW);
+  assert.strictEqual(r.rsvpUrl, 'https://ra.co/events/1');
+  assert.deepStrictEqual(r.links.map((l) => l.url), ['https://phreaking.co.uk/zine']);
 });
 
 test('one-off with emoji title, single start time, ticket host', () => {
@@ -292,9 +309,11 @@ async function renderPage(file, data, scripts) {
 
 const FIXTURE = { events: [
   { id: 'gn', series: 'one-off', title: 'Glitch <Night>', kind: 'Performance', start: day(5, '19:00'), end: day(5, '23:00'),
+    links: [{ label: 'Line-up', url: 'https://example.org/lineup' }, { label: 'x', url: 'javascript:alert(2)' }],
     venue: 'The Room', address: '1 Road, London E1 1AA', rsvpUrl: 'https://ra.co/x', instagramUrl: 'https://www.instagram.com/p/abc/' },
   { id: 'ms', series: 'mixed-signals', title: 'Mixed Signals #9', start: day(12, '18:00'), flag: 'with KCL Createch',
-    venue: 'Room MAC302, Macadam Building', address: "King's College London, Strand, London WC2R 2LS", rsvpUrl: 'https://share.outr-connect.com/e/1' },
+    venue: 'Room MAC302, Macadam Building', address: "King's College London, Strand, London WC2R 2LS", rsvpUrl: 'https://share.outr-connect.com/e/1',
+    links: [{ label: 'Sign-up form', url: 'https://forms.example/ms9' }] },
   { id: 'old', series: 'one-off', title: 'Old Thing', start: day(-3, '19:00') },
   { id: 'js', series: 'one-off', title: 'Bad link', start: day(20, '19:00'), rsvpUrl: 'javascript:alert(1)' }
 ] };
@@ -307,6 +326,7 @@ test('/events/: next up, list, series cards, count, escaping, JSON-LD', async ()
   assert.ok(next.querySelector('h3').textContent === 'Glitch <Night>', 'title escaped and shown');
   assert.ok(!doc.querySelector('#ev-next night'), 'no injected element');
   assert.ok(next.querySelector('a[href="https://ra.co/x"]'));
+  assert.strictEqual(next.querySelector('a[href="https://example.org/lineup"]').textContent, 'Line-up ↗');
   const rows = [...doc.querySelectorAll('#ev-list .ev-row')];
   assert.ok(rows.length >= 3);
   assert.ok(!doc.body.textContent.includes('Old Thing'), 'finished event hidden');
@@ -335,6 +355,9 @@ test('/mixed-signals/: next session filled from data', async () => {
   assert.strictEqual(doc.querySelector('[data-next="rsvp"]').getAttribute('href'), 'https://share.outr-connect.com/e/1');
   assert.ok(doc.querySelector('[data-next="map"]').getAttribute('src').includes('Macadam'));
   assert.strictEqual(doc.querySelector('[data-next="map-block"]').hidden, false);
+  const links = doc.querySelector('[data-next="links"]');
+  assert.strictEqual(links.hidden, false);
+  assert.strictEqual(links.querySelector('a').getAttribute('href'), 'https://forms.example/ms9');
 });
 
 test('/mixed-signals/: nothing scheduled says "to be announced"', async () => {
@@ -342,6 +365,7 @@ test('/mixed-signals/: nothing scheduled says "to be announced"', async () => {
   const doc = await renderPage('mixed-signals/index.html', { events: [] }, ['scripts/events-data.js', 'scripts/series-next.js']);
   assert.ok(/to be announced/i.test(doc.querySelector('[data-next="heading"]').textContent));
   assert.ok(doc.querySelector('[data-next="map-block"]').hidden);
+  assert.ok(doc.querySelector('[data-next="links"]').hidden);
   assert.ok(doc.querySelector('[data-next="rsvp"]').href.includes('instagram.com'));
 });
 
