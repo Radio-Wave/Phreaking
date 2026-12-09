@@ -263,3 +263,45 @@ a.ev-row__title:hover { text-decoration: underline; text-underline-offset: .18em
 .ev-next-flag:empty { display: none; }
 .ev-next-flag { margin: .4rem 0 0; color: #ffd24d; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
 .ev-tba { color: var(--muted, #cfcfcf); }
+
+/* ── Subscribe to the calendar (scripts/calendar-subscribe.js) ─────────── */
+.cal-sub { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem; }
+.cal-sub__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; width: 100%; max-width: 640px; }
+.cal-sub__choices[hidden] { display: none; }
+.cal-sub__choice {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.4rem;
+  padding: .9rem 1rem;
+  border: 1px solid #fff;
+  background: #000;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-align: center;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.cal-sub__choice:hover, .cal-sub__choice:focus-visible { background: #fff; color: #000; }
+.cal-sub__choice:active { transform: translateY(1px); }
+@media (max-width: 560px) { .cal-sub__choices { grid-template-columns: 1fr; } }
+
+.cal-panel { padding: 1.5rem; border: 1px solid #fff; }
+.cal-notes { margin: 1.5rem 0 0; padding: 0; list-style: none; display: grid; gap: .5rem; font-size: 13px; line-height: 1.6; color: var(--muted, #cfcfcf); }
+.cal-notes b { color: #fff; font-weight: 600; }
+.cal-small { margin: 1.25rem 0 0; font-size: 12px; color: var(--muted, #cfcfcf); }
+.ev-band .cal-sub { align-items: flex-end; }
+@media (max-width: 640px) { .ev-band .cal-sub { align-items: stretch; width: 100%; } }
+.cal-panel .cal-sub__choices { max-width: none; }
+/* In the /events/ band: once opened, the choices take a full row under the text. */
+.ev-band .cal-sub:has(.cal-sub__choices:not([hidden])) { flex: 1 1 100%; }
+.ev-band .cal-sub__toggle { align-self: flex-end; }
+.ev-band .cal-sub__choices { max-width: none; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .ev-band .cal-sub__choices { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ev-band .cal-sub__choices { grid-template-columns: 1fr; } .ev-band .cal-sub__toggle { align-self: stretch; } }

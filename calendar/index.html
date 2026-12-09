@@ -1,287 +1,114 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="has-sidebar">
+
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Phreaking Calendar</title>
-  <meta name="description" content="Subscribe to the Phreaking Collective calendar." />
+  <title>Calendar — Phreaking Collective</title>
+  <meta name="description" content="Subscribe to the Phreaking Collective calendar: Open Projector, Mixed Signals and every other event, kept up to date in Apple Calendar, Google Calendar or Outlook.">
+  <link rel="canonical" href="https://phreaking.co.uk/calendar/">
 
-  <link rel="canonical" href="https://phreaking.co.uk/calendar/" />
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Calendar — Phreaking Collective">
+  <meta property="og:description" content="Every Phreaking Collective event in your own calendar, kept up to date.">
+  <meta property="og:url" content="https://phreaking.co.uk/calendar/">
+  <meta property="og:image" content="https://phreaking.co.uk/assets/OpenProj/OpenProjectorGeneralWeb.jpeg">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/sidebar.css">
+  <link rel="stylesheet" href="/styles/stylesIndex.css">
+  <link rel="stylesheet" href="/styles/static-pages.css">
+  <link rel="stylesheet" href="/styles/events.css">
 
-  <link rel="stylesheet" href="../styles/sidebar.css">
-  <link rel="stylesheet" href="../styles/stylesIndex.css">
-  <link rel="stylesheet" href="../styles/static-pages.css">
-
-  <link rel="icon" href="../assets/PhreakingLogoSquare_white.ico" sizes="any">
-
-  <style>
-    .page-calendar .right {
-      max-width: 72ch;
-      align-items: flex-start;
-    }
-
-    .calendar-intro {
-      max-width: 60ch;
-      margin-bottom: 1.5rem;
-    }
-
-    .primary-btn {
-      margin-top: 2rem;
-      border: 1px solid var(--rule);
-      background: black;
-      color: white;
-      padding: 1.2rem;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.15s ease;
-      width: 100%;
-    }
-
-    .primary-btn:hover {
-      background: white;
-      color: black;
-    }
-
-    .primary-btn:active {
-      transform: translateY(2px) scale(0.98);
-    }
-
-    /* MODAL */
-
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.6);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      padding: 1rem;
-    }
-
-    .modal.active {
-      opacity: 1;
-      pointer-events: all;
-    }
-
-    .modal-content {
-      background: black;
-      border: 1px solid var(--rule);
-      padding: 1.5rem;
-      width: 100%;
-      max-width: 520px;
-      transform: translateY(20px) scale(0.98);
-      transition: all 0.2s ease;
-    }
-
-    .modal.active .modal-content {
-      transform: translateY(0) scale(1);
-    }
-
-    .modal-header {
-      margin-bottom: 1rem;
-      font-size: 14px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .calendar-buttons {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 12px;
-      margin-top: 1rem;
-    }
-
-    .calendar-btn {
-      border: 1px solid var(--rule);
-      background: black;
-      color: white;
-      padding: 1rem;
-      text-align: center;
-      cursor: pointer;
-      transition: all 0.12s ease;
-      user-select: none;
-    }
-
-    .calendar-btn:hover {
-      background: white;
-      color: black;
-    }
-
-    .calendar-btn:active {
-      transform: translateY(2px) scale(0.98);
-      background: white;
-      color: black;
-    }
-
-    .modal-close {
-      margin-top: 1.2rem;
-      font-size: 12px;
-      cursor: pointer;
-      color: var(--muted);
-    }
-
-    .note {
-      margin-top: 1.5rem;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    /* hidden by default (desktop) */
-.mobile-home-btn {
-  display: none;
-  width:50%;
-}
-
-
-    /* MOBILE */
-
-    @media (max-width: 1040px) {
-  .mobile-home-btn {
-    display: block;
-    margin-top: 1.5rem;
-    width: 100%;
-    border: 1px solid var(--rule);
-    background: black;
-    color: white;
-    text-align: center;
-    padding: 1rem;
-    cursor: pointer;
-    transition: all 0.12s ease;
-    text-transform: lowercase;
-  }
-
-  .mobile-home-btn:hover {
-    background: white;
-    color: black;
-  }
-
-  .mobile-home-btn:active {
-    transform: translateY(2px) scale(0.98);
-  }
-
-      html.has-sidebar {
-        /* disable sidebar layout on mobile */
-      }
-
-      .calendar-buttons {
-        grid-template-columns: 1fr;
-      }
-
-      .page-calendar .right {
-        padding: 1.5rem;
-      }
-    }
-  </style>
+  <link rel="icon" href="/assets/PhreakingLogoSquare_white.ico" sizes="any">
 </head>
 
-<body class="page-calendar">
+<body class="page-events page-calendar">
 
-  <!-- SIDEBAR (desktop only via CSS system) -->
-  <div data-sidebar data-sidebar-src="../partials/sidebar.html"></div>
+  <div data-sidebar data-sidebar-active="/events/"></div>
 
   <main class="layout" role="main">
     <section class="right">
 
-      <h1>Phreaking Calendar</h1>
-      <section class="section-title">Subscribe to events</section>
+      <header class="ev-hero">
+        <p class="ev-eyebrow">Events / Calendar</p>
+        <h1>Calendar</h1>
+        <p>
+          Subscribe once and every Phreaking Collective event appears in your own calendar:
+          Open Projector, Mixed Signals, talks, workshops, performances and screenings.
+          When a date changes or a new one is announced, your calendar updates by itself.
+        </p>
+      </header>
 
-      <p class="calendar-intro">
-        a calendar you can subscribe to so that you can automatically stay up-to-date with our events and shows.
-      </p>
+      <nav class="ev-tabs" aria-label="Events">
+        <a href="/events/">Upcoming <span class="ev-tabs__badge" data-ev-count></span></a>
+        <a href="/mixed-signals/">Mixed Signals</a>
+        <a href="/open-projector/">Open Projector</a>
+        <a href="/past-events/">Archive</a>
+      </nav>
 
-      <div class="primary-btn" id="openModal">
-        Subscribe to Calendar
-      </div>
+      <section class="ev-section" aria-labelledby="cal-sub-title">
+        <div class="ev-section__head">
+          <h2 id="cal-sub-title">Subscribe</h2>
+          <span>Pick your calendar app</span>
+        </div>
+        <div class="cal-panel">
+          <div data-cal-subscribe data-open></div>
+          <ul class="cal-notes">
+            <li><b>Apple Calendar</b> opens on your iPhone, iPad or Mac and asks to subscribe.</li>
+            <li><b>Google Calendar</b> and <b>Outlook</b> open in a new tab with the calendar ready to add.</li>
+            <li><b>Anything else</b>: copy the link and add it as a subscribed or internet calendar.</li>
+          </ul>
+          <p class="cal-small">Subscribing only adds our events; nothing in your calendar is shared with us. Remove the calendar at any time to stop.</p>
+        </div>
+      </section>
 
-      <p class="note">
-        * subscribing means events will automatically appear and update in your calendar.
-      </p>
+      <section class="ev-section" aria-labelledby="cal-next-title" id="cal-next-section" hidden>
+        <div class="ev-section__head">
+          <h2 id="cal-next-title">What's in it</h2>
+          <a href="/events/">All upcoming events →</a>
+        </div>
+        <ol class="ev-list" id="cal-next"></ol>
+      </section>
 
-      <div class="mobile-home-btn" onclick="window.location.href='/'">
-  Homepage
-</div>
     </section>
+
+    <footer>&copy; Phreaking Collective<br><span class="footer-legal">Community Interest Company registered in England &amp; Wales &mdash; No.&nbsp;17419811</span></footer>
   </main>
 
-  <!-- MODAL -->
-
-  <div class="modal" id="calendarModal">
-    <div class="modal-content">
-
-      <div class="modal-header">Choose your calendar</div>
-
-      <div class="calendar-buttons">
-
-        <div class="calendar-btn" id="appleBtn">Apple Calendar</div>
-        <div class="calendar-btn" id="googleBtn">Google Calendar</div>
-        <div class="calendar-btn" id="outlookBtn">Outlook</div>
-        <div class="calendar-btn" id="otherBtn">Other (ICS)</div>
-
-      </div>
-
-      <div class="modal-close" id="closeModal">close</div>
-
-    </div>
-  </div>
-
-  <footer class="site-footer">
-    <p>&copy; <span id="year"></span> Phreaking Collective — London.<br><span class="footer-legal">Community Interest Company registered in England &amp; Wales &mdash; No.&nbsp;17419811</span></p>
-  </footer>
-
+  <script defer src="/scripts/sidebar.js"></script>
+  <script defer src="/scripts/calendar-subscribe.js"></script>
+  <script defer src="/scripts/events-data.js"></script>
   <script>
-    const modal = document.getElementById('calendarModal');
-    const openBtn = document.getElementById('openModal');
-    const closeBtn = document.getElementById('closeModal');
-
-    openBtn.onclick = () => modal.classList.add('active');
-    closeBtn.onclick = () => modal.classList.remove('active');
-
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.remove('active');
+    /* The next few events, each linking to its card on /events/. */
+    document.addEventListener('DOMContentLoaded', function () {
+      var E = window.PCEvents;
+      if (!E) return;
+      var esc = function (s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      };
+      E.load().then(function (events) {
+        var live = events.filter(function (ev) { return ev.status !== 'cancelled'; });
+        document.querySelectorAll('[data-ev-count]').forEach(function (el) { el.textContent = live.length ? String(live.length) : ''; });
+        var next = live.slice(0, 5);
+        if (!next.length) return;
+        document.getElementById('cal-next').innerHTML = next.map(function (ev) {
+          var d = E.dateParts(ev);
+          return '<li class="ev-row">' +
+            '<time class="ev-row__date" datetime="' + esc(ev.start) + '"><span class="ev-row__day">' + esc(d.day) + '</span>' +
+              '<span class="ev-row__mon"><b>' + esc(d.mon) + '</b>' + esc(d.dow) + '</span></time>' +
+            '<div class="ev-row__info"><span class="ev-tag ev-tag--' + esc(ev.series) + '">' + esc(ev.seriesTag) + '</span>' +
+              '<a class="ev-row__title" href="/events/#' + encodeURIComponent(ev.id) + '">' + esc(ev.title) + '</a>' +
+              '<span class="ev-row__meta">' + esc(d.time) + ' · ' + esc(ev.venue || ev.address || 'Venue TBA') + '</span></div>' +
+          '</li>';
+        }).join('');
+        document.getElementById('cal-next-section').hidden = false;
+      });
     });
-
-    document.getElementById('year').textContent = new Date().getFullYear();
-
-    const ics = "https://calendar.google.com/calendar/ical/3902ff71dc3fb1b056a764966090f6b1ac8e31893f53c7a6ee3064a9eddd189e%40group.calendar.google.com/public/basic.ics";
-    const webcal = ics.replace("https://", "webcal://");
-
-    document.getElementById('appleBtn').onclick = () => {
-      window.location.href = webcal;
-    };
-
-    document.getElementById('googleBtn').onclick = () => {
-      window.open("https://calendar.google.com/calendar/u/0/r?cid=" + encodeURIComponent(ics), "_blank");
-    };
-
-    document.getElementById('outlookBtn').onclick = () => {
-      window.open("https://outlook.live.com/owa/?path=/calendar/action/compose&rru=addsubscription&url=" + encodeURIComponent(ics), "_blank");
-    };
-
-    document.getElementById('otherBtn').onclick = () => {
-      window.open(ics, "_blank");
-    };
   </script>
-
-  <script defer src="../scripts/sidebar.js"></script>
-  
-<script>
-  function handleSidebar() {
-    const html = document.documentElement;
-
-    if (window.innerWidth > 1040) {
-      html.classList.add('has-sidebar');
-    } else {
-      html.classList.remove('has-sidebar');
-    }
-  }
-
-  handleSidebar();
-  window.addEventListener('resize', handleSidebar);
-</script>
 </body>
 </html>

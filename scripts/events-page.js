@@ -39,8 +39,7 @@
       out.push('<a class="ev-btn' + sm + '" href="' + esc(safeUrl(l.url)) + '"' +
         (/^\//.test(l.url) ? '' : ' target="_blank" rel="noopener"') + '>' + esc(l.label) + ' ↗</a>');
     });
-    out.push('<button class="ev-btn' + sm + '" type="button" data-ev-cal="' + idx +
-      '" aria-label="Add ' + esc(ev.title) + ' to your calendar">+ Calendar</button>');
+    out.push('<a class="ev-btn' + sm + '" href="/calendar/" aria-label="Add Phreaking events to your calendar">+ Calendar</a>');
     if (!small && safeUrl(ev.instagramUrl)) {
       out.push('<a class="ev-btn' + sm + '" href="' + esc(safeUrl(ev.instagramUrl)) +
         '" target="_blank" rel="noopener">Instagram post ↗</a>');
@@ -121,19 +120,6 @@
       el.textContent = live ? String(live) : '';
     });
 
-    document.addEventListener('click', function (e) {
-      var btn = e.target.closest && e.target.closest('[data-ev-cal]');
-      if (!btn || !window.PCCalendar) return;
-      var ev = events[+btn.getAttribute('data-ev-cal')];
-      if (!ev) return;
-      window.PCCalendar.download({
-        summary: ev.title,
-        location: E.mapQuery(ev),
-        start: ev.startAt,
-        end: ev.endAt
-      });
-    });
-
     if (events.length) {
       var ld = document.createElement('script');
       ld.type = 'application/ld+json';
@@ -157,11 +143,7 @@
     if (ev.status !== 'cancelled' && !finished) {
       if (safeUrl(ev.rsvpUrl)) buttons.push({ label: (ev.rsvpLabel || 'RSVP') + ' ↗', url: ev.rsvpUrl, primary: true });
       (ev.links || []).forEach(function (l) { buttons.push({ label: l.label + ' ↗', url: l.url }); });
-      if (window.PCCalendar) {
-        buttons.push({ label: '+ Calendar', onClick: function () {
-          window.PCCalendar.download({ summary: ev.title, location: E.mapQuery(ev), start: ev.startAt, end: ev.endAt });
-        } });
-      }
+      buttons.push({ label: '+ Calendar', url: '/calendar/' });
     }
     if (safeUrl(ev.instagramUrl)) buttons.push({ label: 'Instagram post ↗', url: ev.instagramUrl });
     if (ev.seriesPage) buttons.push({ label: 'About ' + ev.seriesName + ' →', url: ev.seriesPage });

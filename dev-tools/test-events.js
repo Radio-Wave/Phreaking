@@ -320,7 +320,7 @@ const FIXTURE = { events: [
 
 test('/events/: next up, list, series cards, count, escaping, JSON-LD', async () => {
   if (!JSDOM) throw new Error('jsdom missing: run npm install in dev-tools');
-  const doc = await renderPage('events/index.html', FIXTURE, ['scripts/calendar.js', 'scripts/events-data.js', 'scripts/events-page.js']);
+  const doc = await renderPage('events/index.html', FIXTURE, ['scripts/events-data.js', 'scripts/events-page.js']);
   const next = doc.querySelector('#ev-next .ev-next');
   assert.ok(next, 'no featured card');
   assert.ok(next.querySelector('h3').textContent === 'Glitch <Night>', 'title escaped and shown');
@@ -340,7 +340,7 @@ test('/events/: next up, list, series cards, count, escaping, JSON-LD', async ()
 
 test('/events/: each event opens as a card with its own link', async () => {
   if (!JSDOM) throw new Error('jsdom missing');
-  const scripts = ['scripts/calendar.js', 'scripts/events-data.js', 'scripts/event-modal.js', 'scripts/events-page.js'];
+  const scripts = ['scripts/events-data.js', 'scripts/event-modal.js', 'scripts/events-page.js'];
   let doc = await renderPage('events/index.html', FIXTURE, scripts, '#ms');
   const modal = doc.querySelector('.evm');
   assert.ok(modal, 'pop-up created');
@@ -352,6 +352,29 @@ test('/events/: each event opens as a card with its own link', async () => {
   assert.ok(/finished/.test(doc.querySelector('.evm__notice').textContent), 'an old link still opens, marked finished');
   doc = await renderPage('events/index.html', FIXTURE, scripts, '#nope');
   assert.strictEqual(doc.querySelector('.evm').getAttribute('aria-hidden'), 'true', 'unknown link: nothing opens');
+});
+
+test('calendar: every calendar button goes to /calendar/, which offers the subscribe choices', async () => {
+  for (const f of ['events/index.html', 'mixed-signals/index.html', 'open-projector/index.html', 'calendar/index.html']) {
+    assert.ok(!read(f).includes('calendar/index.html'), f + ' links to /calendar/ without index.html');
+  }
+  for (const f of ['mixed-signals/index.html', 'open-projector/index.html']) {
+    assert.ok(read(f).includes('<a class="ev-btn ev-btn--sm" href="/calendar/">+ Add to calendar</a>'), f);
+  }
+  assert.ok(read('events/index.html').includes('data-cal-subscribe'), '/events/ has the subscribe button');
+  assert.ok(read('sitemap.xml').includes('https://phreaking.co.uk/calendar/'));
+  if (!JSDOM) throw new Error('jsdom missing');
+  const doc = await renderPage('events/index.html', FIXTURE, ['scripts/calendar-subscribe.js', 'scripts/events-data.js', 'scripts/events-page.js']);
+  assert.ok([...doc.querySelectorAll('#ev-next a.ev-btn')].some((a) => a.getAttribute('href') === '/calendar/' && /Calendar/.test(a.textContent)));
+  const sub = doc.querySelector('[data-cal-subscribe]');
+  const choices = sub.querySelector('.cal-sub__choices');
+  assert.ok(choices.hidden, 'choices start closed on /events/');
+  sub.querySelector('.cal-sub__toggle').click();
+  assert.ok(!choices.hidden, 'button opens the choices');
+  assert.ok(sub.querySelector('a[href^="webcal://calendar.google.com/"]'), 'Apple Calendar subscribes via webcal');
+  const cal = await renderPage('calendar/index.html', FIXTURE, ['scripts/calendar-subscribe.js']);
+  assert.ok(!cal.querySelector('.cal-sub__choices').hidden, 'choices shown straight away on /calendar/');
+  assert.strictEqual(cal.querySelectorAll('.cal-sub__choice').length, 4);
 });
 
 test('pop-up is wired into /events/, /past-events/ and CWSA links', () => {
