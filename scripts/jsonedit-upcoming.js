@@ -28,6 +28,7 @@
 
   var E = window.PCEvents;
   var P = window.PCCaptionParser;
+  var IG = window.PCInstagramFeed;
   var UP_PATH = 'json/upcoming-events.json';
   var DRAFTS_PATH = 'json/instagram-drafts.json';
   var IMG_DIR = 'assets/events/';
@@ -37,10 +38,11 @@
 
   var st = {
     events: [], drafts: [],
+    feedUrl: '', lastFetched: '', fetching: false,
     sha: null, draftsSha: null, source: '',
     loaded: false, loading: false,
     dirty: false, draftsDirty: false,
-    view: 'empty',          // 'empty' | 'form' | 'paste'
+    view: 'empty',          // 'empty' | 'form' | 'paste' | 'feed'
     editIdx: null,          // index into st.events, or null for a new entry
     fromDraft: null,        // draft id the form was made from
     pasteDraft: null,       // draft id open in the paste view
@@ -127,6 +129,8 @@
       var b = await fetchJSON(DRAFTS_PATH);
       st.events = (a.data && a.data.events) || [];
       st.drafts = (b.data && b.data.drafts) || [];
+      st.feedUrl = (b.data && b.data.feedUrl) || '';
+      st.lastFetched = (b.data && b.data.lastFetched) || '';
       st.sha = a.sha; st.draftsSha = b.sha; st.source = a.source;
       st.loaded = true; st.dirty = false; st.draftsDirty = false; st.images = {};
       st.view = 'empty'; st.editIdx = null;
@@ -178,10 +182,26 @@
   function draftRowHTML(dr) {
     var first = String(dr.caption || '').split(/\n/).find(function (l) { return l.trim(); }) || '(no caption)';
     var on = st.view === 'paste' && st.pasteDraft === dr.id;
-    return '<button type="button" class="up-row up-row--draft' + (on ? ' on' : '') + '" onclick="upOpenDraft(\'' + h(dr.id) + '\')">' +
-      '<span class="up-row__date">📥</span>' +
-      '<span class="up-row__main"><span class="up-row__title">' + h(first.slice(0, 70)) + '</span>' +
-      '<small>' + (dr.source === 'instagram-api' ? 'fetched' : 'pasted') + ' ' + h(dr.added || '') + '</small></span>' +
+    var hint = dr.hint || {};
+    var badges = '';
+    if (hint.date) {
+      var d = E.parseLocal(hint.date);
+      badges += '<span class="up-tag' + (hint.past ? ' up-tag--warn' : ' up-tag--one-off') + '">' +
+        (d ? h(E.dateParts({ startAt: d, endAt: d }).day + ' ' + E.dateParts({ startAt: d, endAt: d }).mon) : h(hint.date)) +
+        (hint.past ? ' · passed' : '') + '</span>';
+    } else if (dr.source === 'instagram-feed') {
+      badges += '<span class="up-tag">no date</span>';
+    }
+    if (hint.series && hint.series !== 'one-off') badges += '<span class="up-tag up-tag--' + h(hint.series) + '">' + h(E.SERIES[hint.series].tag) + '</span>';
+    var thumb = dr.image && /^https:\/\//.test(dr.image)
+      ? '<img class="up-row__thumb" src="' + h(dr.image) + '" alt="" loading="lazy">'
+      : '<span class="up-row__date">📥</span>';
+    var when = dr.postedAt ? 'posted ' + h(String(dr.postedAt).slice(0, 10)) : (dr.source === 'paste' ? 'pasted ' : 'added ') + h(dr.added || '');
+    return '<button type="button" class="up-row up-row--draft' + (on ? ' on' : '') + (hint.past ? ' auto' : '') + '" onclick="upOpenDraft(\'' + h(dr.id) + '\')">' +
+      thumb +
+      '<span class="up-row__main">' + (badges ? '<span>' + badges + '</span>' : '') +
+      '<span class="up-row__title">' + h(first.slice(0, 70)) + '</span>' +
+      '<small>' + when + '</small></span>' +
       '</button>';
   }
 
@@ -191,10 +211,15 @@
     if (!st.loaded) { el.innerHTML = '<p class="up-muted">Not loaded.</p>'; return; }
     var now = new Date();
     var groups = rowsFor(now);
-    var drafts = st.drafts.filter(function (d) { return d.status === 'new'; });
+    var rank = function (d) { var x = d.hint || {}; return x.isEvent && !x.past ? 0 : (x.isEvent ? 2 : 1); };
+    var drafts = st.drafts.filter(function (d) { return d.status === 'new'; })
+      .sort(function (a, b) { return rank(a) - rank(b) || String(b.postedAt || b.added || '').localeCompare(String(a.postedAt || a.added || '')); });
+    var fetched = st.lastFetched ? 'fetched ' + h(String(st.lastFetched).slice(0, 10)) : (st.feedUrl ? 'not fetched yet' : 'no feed set up');
     var html = '';
-    html += '<div class="up-group"><div class="up-group__head">Drafts <span>' + drafts.length + '</span></div>' +
-      (drafts.length ? drafts.map(draftRowHTML).join('') : '<p class="up-muted">No drafts. Paste a post to start one.</p>') + '</div>';
+    html += '<div class="up-group"><div class="up-group__head">Drafts <span>' + drafts.length + '</span>' +
+      '<small class="up-fetched">' + fetched + '</small></div>' +
+      (drafts.length ? drafts.map(draftRowHTML).join('')
+        : '<p class="up-muted">No drafts. ' + (st.feedUrl ? 'Fetch from Instagram, or paste a post.' : 'Set up the Instagram feed (⚙ Feed), or paste a post.') + '</p>') + '</div>';
     if (groups.bad.length) {
       html += '<div class="up-group"><div class="up-group__head up-warn">Needs a date <span>' + groups.bad.length + '</span></div>' +
         groups.bad.map(function (r) {
@@ -323,8 +348,14 @@
   /* ── Paste view ───────────────────────────────────────────────────────── */
   function pasteHTML() {
     var dr = st.pasteDraft ? st.drafts.find(function (d) { return d.id === st.pasteDraft; }) : null;
-    return '<p class="up-muted" style="margin-top:0">Paste an announcement caption from Instagram. The parser fills in what it can; you check it before anything is saved. ' +
-      'Nothing goes on the site until you push.</p>' +
+    var fromFeed = dr && dr.source === 'instagram-feed';
+    return (fromFeed
+      ? '<div class="up-post">' + (dr.image ? '<img src="' + h(dr.image) + '" alt="">' : '') +
+        '<p class="up-muted">Fetched from Instagram' + (dr.postedAt ? ', posted ' + h(String(dr.postedAt).slice(0, 10)) : '') +
+        '. Parse it into an event (the image is copied to the site), or dismiss it if it is not an announcement.' +
+        (dr.url ? ' <a href="' + h(dr.url) + '" target="_blank" rel="noopener">Open post ↗</a>' : '') + '</p></div>'
+      : '<p class="up-muted" style="margin-top:0">Paste an announcement caption from Instagram. The parser fills in what it can; you check it before anything is saved. ' +
+      'Nothing goes on the site until you push.</p>') +
       '<div class="up-field"><label>Instagram post link</label><input id="up_pasteUrl" placeholder="https://www.instagram.com/p/…" value="' + h(dr ? dr.url || '' : '') + '"></div>' +
       '<div class="up-field"><label>Caption</label><textarea id="up_pasteCaption" rows="12" placeholder="OPEN PROJECTOR #13 -- 26.01.27&#10;18:00 - 21:00&#10;📍 Social, Copeland Park">' + h(dr ? dr.caption || '' : '') + '</textarea></div>' +
       '<div class="up-formfoot">' +
@@ -335,6 +366,68 @@
         '<button type="button" class="btn btn-primary" onclick="upParse()">Parse into event →</button>' +
       '</div>';
   }
+
+  /* ── Instagram feed ───────────────────────────────────────────────────── */
+  function feedHTML() {
+    return '<p class="up-muted" style="margin-top:0">Recent posts are read from a <b>Behold</b> JSON feed of the Instagram account. ' +
+      'Behold holds the Meta app, so the site needs none. The free plan gives the 6 newest posts, refreshed daily.</p>' +
+      '<ol class="up-steps">' +
+        '<li>Sign up at <a href="https://behold.so" target="_blank" rel="noopener">behold.so</a> and connect the Phreaking Instagram (it is a Business account, which Behold supports).</li>' +
+        '<li>Add a feed, choose <b>JSON</b>, and copy its URL (it looks like <code>https://feeds.behold.so/…</code>).</li>' +
+        '<li>Paste it below, Save, then Push so the daily GitHub Action can use it too.</li>' +
+      '</ol>' +
+      '<div class="up-field"><label>Feed URL</label><input id="up_feedUrl" placeholder="https://feeds.behold.so/…" value="' + h(st.feedUrl) + '"></div>' +
+      '<p class="up-muted">Two things read this feed: the <b>🔄 Fetch</b> button here, and a GitHub Action once a day (Actions → "Fetch Instagram drafts"), ' +
+      'so new posts are waiting as drafts. Fetching only adds drafts; nothing goes on the site until an event is saved and pushed. The feed URL is not a secret.</p>' +
+      '<div class="up-formfoot"><span style="flex:1"></span>' +
+        '<button type="button" class="btn btn-ghost" onclick="upCancel()">Cancel</button>' +
+        '<button type="button" class="btn btn-primary" onclick="upSaveFeed()">Save</button>' +
+      '</div>';
+  }
+
+  window.upFeedSettings = function () { st.view = 'feed'; render(); };
+
+  window.upSaveFeed = function () {
+    var url = $('up_feedUrl').value.trim();
+    // https only, except a local test feed (http://localhost or 127.0.0.1).
+    if (url && !/^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/)\S+$/.test(url)) { note('The feed URL should start with https://'); return; }
+    if (url !== st.feedUrl) { st.feedUrl = url; st.draftsDirty = true; }
+    st.view = 'empty';
+    render();
+    if (url) window.upFetchInstagram();
+  };
+
+  window.upFetchInstagram = async function () {
+    if (!st.loaded) { note('Still loading'); return; }
+    if (!st.feedUrl) { window.upFeedSettings(); return; }
+    if (st.fetching) return;
+    st.fetching = true;
+    $('upStatus').textContent = 'Fetching Instagram feed…';
+    try {
+      var res;
+      try {
+        res = await fetch(st.feedUrl, { cache: 'no-store' });
+      } catch (netErr) {
+        throw new Error('the browser could not read the feed (network error, or the feed does not allow reads from this site). ' +
+          'The daily GitHub Action reads it server-side: run it from Actions → "Fetch Instagram drafts", then ↺ Reload.');
+      }
+      if (!res.ok) throw new Error('feed returned HTTP ' + res.status + (res.status === 404 ? ' (check the URL)' : ''));
+      var feed = await res.json();
+      var out = IG.merge({ feedUrl: st.feedUrl, lastFetched: st.lastFetched, drafts: st.drafts }, feed, new Date());
+      st.drafts = out.file.drafts;
+      st.lastFetched = out.file.lastFetched;
+      if (out.added.length) st.draftsDirty = true;
+      var events = out.added.filter(function (d) { return d.hint && d.hint.isEvent && !d.hint.past; }).length;
+      note(out.added.length
+        ? out.added.length + ' new post' + (out.added.length > 1 ? 's' : '') + ' drafted' + (events ? ', ' + events + ' with an upcoming date' : '')
+        : 'No new posts (' + IG.postsOf(feed).length + ' in the feed, all already drafted)', 'ok');
+    } catch (e) {
+      note('Instagram fetch failed: ' + e.message);
+    } finally {
+      st.fetching = false;
+      render();
+    }
+  };
 
   /* ── Render ───────────────────────────────────────────────────────────── */
   function render() {
@@ -351,9 +444,12 @@
       updatePreview();
     } else if (st.view === 'paste') {
       main.innerHTML = '<h4 class="up-h">From an Instagram post</h4>' + pasteHTML();
+    } else if (st.view === 'feed') {
+      main.innerHTML = '<h4 class="up-h">Instagram feed</h4>' + feedHTML();
     } else {
       main.innerHTML = '<div class="up-empty"><p>Pick an event on the left, or</p>' +
-        '<button type="button" class="btn btn-primary" onclick="upPaste()">📥 From an Instagram post</button> ' +
+        '<button type="button" class="btn btn-primary" onclick="upFetchInstagram()">🔄 Fetch from Instagram</button> ' +
+        '<button type="button" class="btn btn-ghost" onclick="upPaste()">📥 Paste a post</button> ' +
         '<button type="button" class="btn btn-ghost" onclick="upNew()">+ New event</button>' +
         '<p class="up-muted" style="margin-top:18px">Open Projector\'s last-Tuesday sessions appear automatically (marked <i>auto</i>). ' +
         'Only add one here for a special edition, a different time, or to cancel a month.</p></div>';
@@ -458,7 +554,7 @@
     window.upCancel();
   };
 
-  window.upParse = function () {
+  window.upParse = async function () {
     var caption = $('up_pasteCaption').value;
     if (!caption.trim()) { note('Paste a caption first'); return; }
     var parsed = P.parse(caption, { url: $('up_pasteUrl').value });
@@ -475,10 +571,55 @@
     st.notes = parsed.notes.slice();
     if (parsed.series !== 'one-off') st.notes.push('Read as ' + E.SERIES[parsed.series].name + ': blank fields use its usual venue, times and link.');
     if (!parsed.instagramUrl && $('up_pasteUrl').value.trim()) st.notes.push('That link does not look like an Instagram post.');
-    st.notes.push('Upload the poster from the post if you want it on the page.');
+    var dr = st.pasteDraft ? st.drafts.find(function (d) { return d.id === st.pasteDraft; }) : null;
+    if (dr && dr.image) {
+      $('upStatus').textContent = 'Copying the post image…';
+      var name = E.slugify(raw.title || 'event') + '-' + (String(raw.start || '').slice(0, 10) || todayISO());
+      var local = await copyRemoteImage(dr.image, name);
+      if (local) {
+        raw.image = local;
+      } else {
+        raw.image = dr.image;
+        st.notes.push('Could not copy the post image, so Behold\'s copy is linked instead. Save the image from the post and upload it to keep it on this site.');
+      }
+      raw.imageAlt = dr.imageAlt || (raw.title ? raw.title + ' poster' : '');
+    } else {
+      st.notes.push('Upload the poster from the post if you want it on the page.');
+    }
     st.fromDraft = st.pasteDraft;
     openForm(raw, null);
   };
+
+  /* Stage a data: URL image for push; returns its site path. */
+  function stageDataUrl(dataUrl, name) {
+    var path = IMG_DIR + name + '.webp';
+    st.images[path] = { b64: dataUrl.split(',')[1], dataUrl: dataUrl };
+    return '/' + path;
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(r.result); };
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+  }
+
+  /* Copy a fetched post's image (Behold already serves WebP) into the site,
+   * so the event never depends on Behold staying connected. '' on failure. */
+  async function copyRemoteImage(url, name) {
+    try {
+      var res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) return '';
+      var blob = await res.blob();
+      if (!/^image\//.test(blob.type) || blob.size > 3e6) return '';
+      if (blob.type !== 'image/webp') return '';
+      return stageDataUrl(await blobToDataUrl(blob), name);
+    } catch (e) {
+      return '';
+    }
+  }
 
   window.upImageFile = function (evt) {
     var file = evt.target.files && evt.target.files[0];
@@ -495,9 +636,7 @@
         var dataUrl = c.toDataURL('image/webp', 0.85);
         var date = $('up_date').value || todayISO();
         var name = E.slugify($('up_title').value || $('up_series').value || 'event') + '-' + date;
-        var path = IMG_DIR + name + '.webp';
-        st.images[path] = { b64: dataUrl.split(',')[1], dataUrl: dataUrl };
-        $('up_image').value = '/' + path;
+        $('up_image').value = stageDataUrl(dataUrl, name);
         if (!$('up_imageAlt').value) $('up_imageAlt').value = ($('up_title').value || 'Event') + ' poster';
         $('up_imgprev').innerHTML = '<img src="' + dataUrl + '" alt="">';
         updatePreview();
@@ -544,10 +683,11 @@
       }
       if (st.draftsDirty) {
         status.textContent = 'Pushing instagram-drafts.json…';
-        // Keep the drafts file small: finished drafts older than 60 days go.
-        var cutoff = E.isoLocal(new Date(Date.now() - 60 * 864e5)).slice(0, 10);
-        var drafts = st.drafts.filter(function (d) { return d.status === 'new' || String(d.added || '') >= cutoff; });
-        st.draftsSha = await put(c, DRAFTS_PATH, b64FromText(JSON.stringify({ drafts: drafts }, null, 2) + '\n'),
+        // Finished drafts older than 60 days shrink to tombstones (id only),
+        // so a dismissed post is never drafted again.
+        var drafts = IG.prune(st.drafts, new Date());
+        st.draftsSha = await put(c, DRAFTS_PATH,
+          b64FromText(IG.serialise({ feedUrl: st.feedUrl, lastFetched: st.lastFetched, drafts: drafts })),
           'Update Instagram drafts via JSON editor', st.draftsSha);
         st.drafts = drafts;
         st.draftsDirty = false;

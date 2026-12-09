@@ -9,6 +9,7 @@
  *   C. pages           tab strip, series-page hooks, sidebar, data files
  *   D. rendering       /events/, /mixed-signals/ and /open-projector/ in jsdom
  *                      against fixture data
+ *   E. instagram feed  scripts/instagram-feed.js, the Action's fetch script
  * ======================================================================== */
 'use strict';
 const fs = require('fs');
@@ -355,6 +356,127 @@ test('/open-projector/: automatic date, and a special edition glows', async () =
   doc = await renderPage('open-projector/index.html', special, ['scripts/events-data.js', 'scripts/series-next.js']);
   assert.ok(doc.querySelector('[data-next="block"]').classList.contains('is-special'));
   assert.strictEqual(doc.querySelector('[data-next="flag"]').textContent, 'Special edition');
+});
+
+/* ── E. Instagram feed ─────────────────────────────────────────────────── */
+section('E. Instagram feed (Behold JSON)');
+const IG = require(path.join(ROOT, 'scripts/instagram-feed.js'));
+const FEED_NOW = new Date(2026, 11, 9, 9, 0);
+const sizes = (n) => ({
+  small: { mediaUrl: 'https://behold.pictures/' + n + '/s.webp', width: 400, height: 400 },
+  medium: { mediaUrl: 'https://behold.pictures/' + n + '/m.webp', width: 700, height: 700 },
+  large: { mediaUrl: 'https://behold.pictures/' + n + '/l.webp', width: 1000, height: 1000 },
+  full: { mediaUrl: 'https://behold.pictures/' + n + '/f.webp', width: 1080, height: 1080 }
+});
+const FEED = {
+  username: 'phreaking_collective', followersCount: 1000,
+  posts: [
+    { id: '111', timestamp: '2026-12-08T18:02:11+0000', permalink: 'https://www.instagram.com/p/AAA111/', mediaType: 'IMAGE',
+      mediaUrl: 'https://scontent.example/raw1.jpg', caption: 'MIXED SIGNALS #9 -- 14.01.27\n18:00 - 20:00, with KCL Createch.\n📍 Room MAC302, Macadam Building\n#creativecoding',
+      prunedCaption: 'MIXED SIGNALS #9 -- 14.01.27', altText: 'Mixed Signals poster', sizes: sizes('111') },
+    { id: '222', timestamp: '2026-12-01T12:00:00+0000', permalink: 'https://www.instagram.com/reel/BBB222/', mediaType: 'VIDEO', isReel: true,
+      mediaUrl: 'https://scontent.example/vid.mp4', thumbnailUrl: 'https://scontent.example/thumb.jpg', caption: 'Thanks everyone who came to Open Projector last night! 💛', sizes: sizes('222') },
+    { id: '333', timestamp: '2026-11-20T12:00:00+0000', permalink: 'https://www.instagram.com/p/CCC333/', mediaType: 'CAROUSEL_ALBUM',
+      caption: 'Photos from Film Night 25.11.26', children: [{ id: 'c1', mediaType: 'IMAGE', sizes: sizes('c1') }] },
+    { id: '444', timestamp: '2026-08-01T12:00:00+0000', permalink: 'https://www.instagram.com/p/DDD444/', mediaType: 'IMAGE', caption: 'Old post 01.09.26', sizes: sizes('444') }
+  ]
+};
+
+test('feed shapes: v2 object, v1 bare array, advanced "media"', () => {
+  assert.strictEqual(IG.postsOf(FEED).length, 4);
+  assert.strictEqual(IG.postsOf(FEED.posts).length, 4);
+  assert.strictEqual(IG.postsOf({ media: FEED.posts }).length, 4);
+  assert.deepStrictEqual(IG.postsOf({ error: 'paused' }), []);
+  assert.deepStrictEqual(IG.postsOf(null), []);
+});
+
+test('image choice: Behold large WebP, carousel first child', () => {
+  assert.strictEqual(IG.imageOf(FEED.posts[0]), 'https://behold.pictures/111/l.webp');
+  assert.strictEqual(IG.imageOf(FEED.posts[2]), 'https://behold.pictures/c1/l.webp');
+  assert.strictEqual(IG.imageOf({ mediaType: 'VIDEO', thumbnailUrl: 't.jpg' }), 't.jpg');
+});
+
+test('merge drafts new posts, newest first, with parser hints; skips old ones', () => {
+  const { file, added, skipped } = IG.merge({ feedUrl: 'https://feeds.behold.so/x', drafts: [] }, FEED, FEED_NOW);
+  assert.deepStrictEqual(added.map((d) => d.igId), ['111', '222', '333']);
+  assert.strictEqual(skipped, 1, 'post older than 60 days skipped');
+  const ms = added[0];
+  assert.strictEqual(ms.id, 'ig-111');
+  assert.strictEqual(ms.status, 'new');
+  assert.strictEqual(ms.url, 'https://www.instagram.com/p/AAA111/');
+  assert.strictEqual(ms.imageAlt, 'Mixed Signals poster');
+  assert.deepStrictEqual(ms.hint, { date: '2027-01-14', series: 'mixed-signals', isEvent: true, past: false });
+  assert.strictEqual(added[1].hint.isEvent, false, 'thank-you post has no date');
+  assert.strictEqual(added[2].hint.past, true, 'photos post refers to a past date');
+  assert.strictEqual(file.feedUrl, 'https://feeds.behold.so/x');
+  assert.ok(file.lastFetched.startsWith('2026-12-09'));
+});
+
+test('merge never re-adds a post, whatever its status, and keeps statuses', () => {
+  const first = IG.merge({ drafts: [] }, FEED, FEED_NOW).file;
+  first.drafts.find((d) => d.igId === '222').status = 'dismissed';
+  first.drafts.find((d) => d.igId === '111').status = 'promoted';
+  const second = IG.merge(first, FEED, FEED_NOW);
+  assert.strictEqual(second.added.length, 0);
+  assert.strictEqual(second.file.drafts.length, 3);
+  assert.strictEqual(second.file.drafts.find((d) => d.igId === '222').status, 'dismissed');
+  // A pasted draft of the same post (matched by link) also blocks it.
+  const pasted = IG.merge({ drafts: [{ id: 'draft-x', source: 'paste', url: 'instagram.com/p/AAA111', status: 'new' }] }, FEED, FEED_NOW);
+  assert.ok(!pasted.added.some((d) => d.igId === '111'));
+});
+
+test('prune shrinks old finished drafts to tombstones that still block re-adding', () => {
+  const later = new Date(2027, 3, 1);
+  const file = IG.merge({ drafts: [] }, FEED, FEED_NOW).file;
+  file.drafts.forEach((d) => { d.status = 'dismissed'; });
+  const pruned = IG.prune(file.drafts, later);
+  assert.ok(pruned.every((d) => !d.caption && d.igId && d.status === 'dismissed'));
+  assert.strictEqual(IG.merge({ drafts: pruned }, FEED, later).added.length, 0);
+});
+
+test('serialise keeps feedUrl and lastFetched', () => {
+  const out = JSON.parse(IG.serialise({ feedUrl: 'https://feeds.behold.so/x', lastFetched: 'T', drafts: [{ id: 'a' }] }));
+  assert.deepStrictEqual(Object.keys(out), ['feedUrl', 'lastFetched', 'drafts']);
+});
+
+test('fetch script (the GitHub Action): writes only when there are new posts', () => {
+  const os = require('os');
+  const { execFileSync } = require('child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ig-drafts-'));
+  const file = path.join(dir, 'drafts.json');
+  const stub = path.join(dir, 'stub.js');
+  fs.writeFileSync(stub, 'globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => (' + JSON.stringify({ posts: FEED.posts.slice(0, 2).map((p) => Object.assign({}, p, { timestamp: new Date().toISOString().replace("Z", "+0000") })) }) + ') });');
+  const run = (env) => execFileSync(process.execPath, ['--require', stub, path.join(ROOT, 'dev-tools/fetch-instagram-drafts.js')],
+    { env: Object.assign({}, process.env, { INSTAGRAM_DRAFTS_FILE: file }, env), encoding: 'utf8' });
+  try {
+    fs.writeFileSync(file, IG.serialise({ feedUrl: '', drafts: [] }));
+    assert.ok(/Nothing to do/.test(run({})), 'no feed URL: no-op');
+    fs.writeFileSync(file, IG.serialise({ feedUrl: 'https://feeds.behold.so/test', drafts: [] }));
+    assert.ok(/2 new/.test(run({})));
+    const after = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.strictEqual(after.drafts.length, 2);
+    assert.strictEqual(after.feedUrl, 'https://feeds.behold.so/test');
+    const mtime = fs.statSync(file).mtimeMs;
+    assert.ok(/0 new/.test(run({})));
+    assert.strictEqual(fs.statSync(file).mtimeMs, mtime, 'no write when nothing is new');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('workflow: daily schedule, manual run, commits only the drafts file', () => {
+  const yml = read('.github/workflows/instagram-drafts.yml');
+  assert.ok(/schedule:/.test(yml) && /workflow_dispatch:/.test(yml));
+  assert.ok(/contents: write/.test(yml));
+  assert.ok(/node dev-tools\/fetch-instagram-drafts\.js/.test(yml));
+  assert.ok(/git add json\/instagram-drafts\.json/.test(yml));
+});
+
+test('editor loads the feed module before the upcoming module', () => {
+  const html = read('jsonedit.html');
+  const f = html.indexOf('src="/scripts/instagram-feed.js"'), u = html.indexOf('src="/scripts/jsonedit-upcoming.js"');
+  assert.ok(f > 0 && f < u);
+  assert.ok(html.includes('upFetchInstagram()') && html.includes('upFeedSettings()'));
 });
 
 (async () => {
