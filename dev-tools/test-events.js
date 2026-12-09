@@ -377,6 +377,15 @@ test('calendar: every calendar button goes to /calendar/, which offers the subsc
   assert.strictEqual(cal.querySelectorAll('.cal-sub__choice').length, 4);
 });
 
+test('homepage: Next up card with a link to /events/ under it', async () => {
+  const html = read('index.html');
+  assert.ok(html.indexOf('id="ev-next"') > 0 && html.indexOf('href="/events/"', html.indexOf('id="ev-next"')) > 0);
+  assert.ok(!html.includes('phreaking.co.uk/calendar"'), 'calendar link is /calendar/');
+  if (!JSDOM) throw new Error('jsdom missing');
+  const doc = await renderPage('index.html', FIXTURE, ['scripts/events-data.js', 'scripts/events-page.js']);
+  assert.strictEqual(doc.querySelector('#ev-next h3').textContent, 'Glitch <Night>');
+});
+
 test('pop-up is wired into /events/, /past-events/ and CWSA links', () => {
   for (const f of ['events/index.html', 'past-events/index.html']) {
     const html = read(f);

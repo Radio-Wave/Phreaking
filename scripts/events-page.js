@@ -102,11 +102,12 @@
     var listSection = document.getElementById('ev-list-section');
 
     var featured = E.featuredOf(events);
-    nextEl.innerHTML = featured ? featuredHTML(featured, events.indexOf(featured)) : emptyHTML();
+    if (nextEl) nextEl.innerHTML = featured ? featuredHTML(featured, events.indexOf(featured)) : emptyHTML();
 
+    // The homepage shows only "Next up"; /events/ also has the full list.
     var rest = events.filter(function (ev) { return ev !== featured; });
-    listEl.innerHTML = rest.map(function (ev) { return rowHTML(ev, events.indexOf(ev)); }).join('');
-    listSection.hidden = !rest.length;
+    if (listEl) listEl.innerHTML = rest.map(function (ev) { return rowHTML(ev, events.indexOf(ev)); }).join('');
+    if (listSection) listSection.hidden = !rest.length;
 
     document.querySelectorAll('[data-series-next]').forEach(function (el) {
       var next = E.nextOf(events, el.getAttribute('data-series-next'));
@@ -120,7 +121,7 @@
       el.textContent = live ? String(live) : '';
     });
 
-    if (events.length) {
+    if (events.length && listEl) {
       var ld = document.createElement('script');
       ld.type = 'application/ld+json';
       ld.textContent = JSON.stringify({

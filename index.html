@@ -15,6 +15,9 @@
 
   <link rel="stylesheet" href="/styles/stylesIndex.css">
   <link rel="stylesheet" href="/styles/sidebar.css">
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/events.css">
+  <link rel="stylesheet" href="/styles/event-modal.css">
 
   <!-- SEO optim #2 -->
   <meta name="description"
@@ -93,6 +96,27 @@
           <img src="/assets/PhreakingLogoWhite.png" alt="Phreaking Collective">
         </a>
       </header>
+
+      <!-- Next up: the soonest event, filled from /json/upcoming-events.json by
+           /scripts/events-page.js (the same card as on /events/). -->
+      <section class="ev-section home-next" aria-labelledby="home-next-title">
+        <div class="ev-section__head">
+          <h2 id="home-next-title">Next up</h2>
+          <a href="/calendar/">Subscribe to the calendar →</a>
+        </div>
+        <div id="ev-next">
+          <noscript>
+            <div class="ev-empty">
+              <p>Open Projector runs on the last Tuesday of every month at Social, Copeland Park, 18:00–21:00.</p>
+            </div>
+          </noscript>
+        </div>
+        <p class="home-next__more">
+          <a class="ev-btn" href="/events/">All upcoming events →</a>
+        </p>
+      </section>
+
+      <hr>
 
       <!-- Exhibitions -->
       <!-- <h2 class="section-title">Lately:</h2> -->
@@ -211,7 +235,7 @@
           Keep up to date and notified about our events by adding them to your calendar!
         </p>
 
-        <a class="button" href="https://phreaking.co.uk/calendar">
+        <a class="button" href="/calendar/">
           calendar
         </a>
       </div>
@@ -260,6 +284,9 @@
   </script>
 
   <script src="/scripts/sidebar.js"></script>
+  <script defer src="/scripts/events-data.js"></script>
+  <script src="/scripts/event-modal.js"></script>
+  <script defer src="/scripts/events-page.js"></script>
 
 </body>
 
