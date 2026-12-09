@@ -3,9 +3,10 @@
  *
  * Recent posts are read from a JSON feed of the Phreaking Instagram account
  * (Behold, https://behold.so: it holds the Meta app, so this site needs none;
- * the free plan gives the 6 newest posts, refreshed daily). The feed URL is
- * kept in json/instagram-drafts.json ("feedUrl") so the whole team shares it.
- * It is not a secret: Behold feeds are made to be read by web pages.
+ * the free plan gives the 6 newest posts, refreshed daily). The Phreaking feed
+ * is built in below (DEFAULT_FEED_URL), so the editor and the daily Action work
+ * with no setup; a "feedUrl" in json/instagram-drafts.json (editor → ⚙ Feed)
+ * replaces it. It is not a secret: Behold feeds are made to be read by web pages.
  *
  * Two things read it, through the same code below:
  *   - jsonedit.html, "📅 Upcoming" → "🔄 Fetch from Instagram" (in the browser,
@@ -28,6 +29,7 @@
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Parser) {
   'use strict';
+  var DEFAULT_FEED_URL = 'https://feeds.behold.so/VSPbrAynenmyMtBh6niA';
 
   var MAX_AGE_DAYS = 60;   // older posts are not drafted on first fetch
   var KEEP_DAYS = 60;      // promoted/dismissed drafts are pruned after this
@@ -65,7 +67,9 @@
    * so the drafts list can say "14 Jan" or "no date" before anyone opens it. */
   function draftFromPost(post, now) {
     var caption = str(post.caption);
-    var parsed = Parser ? Parser.parse(caption, { now: now, url: post.permalink }) : null;
+    // A caption's "24 Nov" means the 24 Nov after the post went up, not after
+    // today: read the year from the posting date.
+    var parsed = Parser ? Parser.parse(caption, { now: postedDate(post) || now, url: post.permalink }) : null;
     var hint = { date: '', series: '', isEvent: false, past: false };
     if (parsed) {
       hint.date = parsed.start ? parsed.start.slice(0, 10) : '';
@@ -146,12 +150,14 @@
   }
 
   return {
+    DEFAULT_FEED_URL: DEFAULT_FEED_URL,
     postsOf: postsOf,
     imageOf: imageOf,
     draftFromPost: draftFromPost,
     merge: merge,
     prune: prune,
     serialise: serialise,
-    normalisePermalink: normalisePermalink
+    normalisePermalink: normalisePermalink,
+    postedDate: postedDate
   };
 });

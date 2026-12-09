@@ -458,6 +458,14 @@ test('prune shrinks old finished drafts to tombstones that still block re-adding
   assert.strictEqual(IG.merge({ drafts: pruned }, FEED, later).added.length, 0);
 });
 
+test('a caption\'s date is read relative to when it was posted', () => {
+  const post = { id: 'p1', permalink: 'https://www.instagram.com/p/p1/', timestamp: '2026-11-18T10:00:00+0000',
+    caption: 'Open Projector returns on 24 Nov! 18:00-21:00' };
+  const d = IG.draftFromPost(post, new Date(2026, 11, 9));
+  assert.strictEqual(d.hint.date, '2026-11-24', 'not next year');
+  assert.strictEqual(d.hint.past, true);
+});
+
 test('serialise keeps feedUrl and lastFetched', () => {
   const out = JSON.parse(IG.serialise({ feedUrl: 'https://feeds.behold.so/x', lastFetched: 'T', drafts: [{ id: 'a' }] }));
   assert.deepStrictEqual(Object.keys(out), ['feedUrl', 'lastFetched', 'drafts']);
@@ -469,14 +477,20 @@ test('fetch script (the GitHub Action): writes only when there are new posts', (
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ig-drafts-'));
   const file = path.join(dir, 'drafts.json');
   const stub = path.join(dir, 'stub.js');
-  fs.writeFileSync(stub, 'globalThis.fetch = async (u) => ({ ok: true, status: 200, json: async () => (' + JSON.stringify({ posts: FEED.posts.slice(0, 2).map((p) => Object.assign({}, p, { timestamp: new Date().toISOString().replace("Z", "+0000") })) }) + ') });');
+  fs.writeFileSync(stub, 'globalThis.fetch = async (u) => (console.log("FETCH " + u), { ok: true, status: 200, json: async () => (' + JSON.stringify({ posts: FEED.posts.slice(0, 2).map((p) => Object.assign({}, p, { timestamp: new Date().toISOString().replace("Z", "+0000") })) }) + ') });');
   const run = (env) => execFileSync(process.execPath, ['--require', stub, path.join(ROOT, 'dev-tools/fetch-instagram-drafts.js')],
     { env: Object.assign({}, process.env, { INSTAGRAM_DRAFTS_FILE: file }, env), encoding: 'utf8' });
   try {
+    assert.ok(/^https:\/\/feeds\.behold\.so\//.test(IG.DEFAULT_FEED_URL));
     fs.writeFileSync(file, IG.serialise({ feedUrl: '', drafts: [] }));
-    assert.ok(/Nothing to do/.test(run({})), 'no feed URL: no-op');
+    const first = run({});
+    assert.ok(first.includes('FETCH ' + IG.DEFAULT_FEED_URL), 'no feedUrl in the file: built-in feed used');
+    assert.ok(/2 new/.test(first));
+    assert.strictEqual(JSON.parse(fs.readFileSync(file, 'utf8')).feedUrl, '', 'built-in URL not written back');
+    assert.ok(run({ INSTAGRAM_FEED_URL: 'https://feeds.behold.so/env' }).includes('FETCH https://feeds.behold.so/env'), 'env override wins');
     fs.writeFileSync(file, IG.serialise({ feedUrl: 'https://feeds.behold.so/test', drafts: [] }));
-    assert.ok(/2 new/.test(run({})));
+    const own = run({});
+    assert.ok(own.includes('FETCH https://feeds.behold.so/test') && /2 new/.test(own), 'file feedUrl replaces the built-in one');
     const after = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.strictEqual(after.drafts.length, 2);
     assert.strictEqual(after.feedUrl, 'https://feeds.behold.so/test');

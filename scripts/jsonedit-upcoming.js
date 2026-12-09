@@ -129,7 +129,7 @@
       var b = await fetchJSON(DRAFTS_PATH);
       st.events = (a.data && a.data.events) || [];
       st.drafts = (b.data && b.data.drafts) || [];
-      st.feedUrl = (b.data && b.data.feedUrl) || '';
+      st.feedUrl = (b.data && b.data.feedUrl) || IG.DEFAULT_FEED_URL || '';
       st.lastFetched = (b.data && b.data.lastFetched) || '';
       st.sha = a.sha; st.draftsSha = b.sha; st.source = a.source;
       st.loaded = true; st.dirty = false; st.draftsDirty = false; st.images = {};
@@ -142,6 +142,104 @@
     }
   }
 
+  /* ── Archive ──────────────────────────────────────────────────────────── */
+  /* A finished event becomes a Past Events entry in schema.json: everything the
+   * upcoming entry already knows is carried over, and the entry starts off the
+   * Past Events page ("pastEvents": false) until its photos are added. */
+  var ARCHIVE_TYPE = {
+    Workshop: ['EducationEvent', 'Workshop'], Talk: ['Event', 'Talk'],
+    Screening: ['ScreeningEvent', 'Screening'], Performance: ['PerformingArtsEvent', 'Performance']
+  };
+  var RECENT_AUTO_MONTHS = 2;
+
+  function archiveId(ev) {
+    return 'https://phreaking.co.uk/past-events#event-' + E.slugify(ev.title) + '-' + ev.start.slice(0, 10);
+  }
+  function archiveHas(ev) {
+    return typeof window.archiveHasEntry === 'function' && window.archiveHasEntry(archiveId(ev));
+  }
+
+  /* Postal address from "Unit 10, Copeland Park, 133 Copeland Road, London SE15 3SN". */
+  function postalAddress(address) {
+    var a = String(address || '').trim();
+    if (!a) return null;
+    var out = { '@type': 'PostalAddress' };
+    var pc = /\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\s*$/i.exec(a);
+    if (pc) { out.postalCode = pc[1].toUpperCase(); a = a.slice(0, pc.index).replace(/[,\s]+$/, ''); }
+    var town = /(?:,\s*|\s)(London)$/i.exec(a);
+    if (town) { out.addressLocality = 'London'; a = a.slice(0, town.index).replace(/[,\s]+$/, ''); }
+    if (a) out.streetAddress = a;
+    out.addressCountry = 'GB';
+    return out;
+  }
+
+  function archiveEntry(raw, ev) {
+    var d = E.dateParts(ev);
+    var kind = ARCHIVE_TYPE[ev.kind] || ['Event', 'Event'];
+    var ld = E.jsonLd(ev);
+    var entry = {
+      '@type': kind[0],
+      '@id': archiveId(ev),
+      name: ev.title + (ev.series !== 'one-off' && ev.venue && ev.title.indexOf(' at ') < 0 ? ' at ' + ev.venue : ''),
+      exhibition: ev.series !== 'one-off' ? ev.series : '',
+      label: kind[1],
+      displayDate: d.long.replace(/\s\d{4}$/, '') + ' — ' + d.time,
+      images: [],
+      eventCompletedUrl: ev.instagramUrl || '',
+      eventCompletedUrlLabel: '[Event Over]',
+      description: (raw && raw.summary) || ev.summary || '',
+      startDate: ld.startDate,
+      endDate: ld.endDate,
+      organizer: { '@id': 'https://phreaking.co.uk/#phreaking' },
+      visible: true,
+      pastEvents: false
+    };
+    if (ev.venue || ev.address) {
+      entry.location = { '@type': 'Place', name: ev.venue || ev.address };
+      var pa = postalAddress(ev.address);
+      if (pa) entry.location.address = pa;
+    }
+    // Only an event's own poster: a series' stock image is not a photo of this event.
+    if (raw && raw.image && /^\//.test(raw.image)) {
+      entry.images.push({ src: raw.image, full: raw.image, alt: raw.imageAlt || ev.title + ' poster' });
+    }
+    return entry;
+  }
+
+  /* Automatic sessions of the last couple of months that have already happened
+   * and have no hand-made entry, so they can be archived too. */
+  function recentAutoSessions(now) {
+    var out = [];
+    E.SERIES_KEYS.forEach(function (key) {
+      if (E.SERIES[key].recurring !== 'last-tuesday') return;
+      for (var i = -RECENT_AUTO_MONTHS; i <= 0; i++) {
+        var day = E.lastTuesday(now.getFullYear(), now.getMonth() + i);
+        var date = E.isoLocal(day).slice(0, 10);
+        var month = date.slice(0, 7);
+        var taken = st.events.some(function (e) { return e.series === key && String(e.start || '').slice(0, 7) === month; });
+        var ev = E.normalise({ series: key, start: date, generated: true });
+        if (!taken && ev && ev.endAt < now) out.push({ idx: null, raw: null, ev: ev, auto: true });
+      }
+    });
+    return out;
+  }
+
+  window.upArchive = async function (idx, series, date) {
+    var raw = idx != null ? st.events[idx] : null;
+    var ev = raw ? E.normalise(raw) : E.normalise({ series: series, start: date, generated: true });
+    if (!ev) return;
+    if (typeof window.addArchiveEntry !== 'function') { note('The Events editor is not available'); return; }
+    try {
+      var created = await window.addArchiveEntry(archiveEntry(raw, ev));
+      window.closeUpModal();
+      note(created
+        ? 'Added to Events. Add photos, tick "Show on Past Events page", then push.'
+        : 'Already in the archive: opened it in Events', 'ok');
+    } catch (e) {
+      note('Could not add to the archive: ' + e.message);
+    }
+  };
+
   /* ── List ─────────────────────────────────────────────────────────────── */
   function rowsFor(now) {
     var rows = st.events.map(function (raw, idx) {
@@ -153,7 +251,8 @@
     var bad = rows.filter(function (r) { return !r.ev; });
     var upcoming = rows.filter(function (r) { return r.ev && r.ev.endAt >= now; }).concat(generated);
     upcoming.sort(function (x, y) { return x.ev.startAt - y.ev.startAt; });
-    var finished = rows.filter(function (r) { return r.ev && r.ev.endAt < now; });
+    var finished = rows.filter(function (r) { return r.ev && r.ev.endAt < now; })
+      .concat(recentAutoSessions(now));
     finished.sort(function (x, y) { return y.ev.startAt - x.ev.startAt; });
     return { bad: bad, upcoming: upcoming, finished: finished };
   }
@@ -167,6 +266,25 @@
     if (ev.status !== 'scheduled') badges += '<span class="up-tag up-tag--warn">' + h(ev.status) + '</span>';
     if (r.raw && r.raw.visible === false) badges += '<span class="up-tag up-tag--warn">hidden</span>';
     if (ev.featured) badges += '<span class="up-tag">featured</span>';
+    var done = ev.endAt < new Date();
+    var inArchive = done && archiveHas(ev);
+    if (inArchive) badges += '<span class="up-tag">in archive</span>';
+    if (done) {
+      var archiveCall = r.auto
+        ? 'upArchive(null,\'' + h(ev.series) + '\',\'' + h(ev.start.slice(0, 10)) + '\')'
+        : 'upArchive(' + r.idx + ')';
+      var dd = E.dateParts(ev);
+      return '<div class="up-row up-row--done' + (on ? ' on' : '') + '">' +
+        '<span class="up-row__date"><b>' + h(dd.day) + '</b>' + h(dd.mon) + '<br><small>' + h(dd.dow) + '</small></span>' +
+        '<span class="up-row__main">' + badges + '<span class="up-row__title">' + h(ev.title) + '</span>' +
+        '<small>' + h(dd.time) + (ev.venue ? ' · ' + h(ev.venue) : '') + '</small></span>' +
+        '<span class="up-row__btns">' +
+          (r.auto ? '' : '<button type="button" class="btn btn-ghost btn-sm" onclick="upEdit(' + r.idx + ')">Edit</button>') +
+          '<button type="button" class="btn btn-sm ' + (inArchive ? 'btn-ghost' : 'btn-primary') + '" onclick="' + archiveCall + '"' +
+            ' title="Start a Past Events entry from this event: title, date, venue, description and poster carried over">' +
+            (inArchive ? 'Open in archive' : '→ Archive') + '</button>' +
+        '</span></div>';
+    }
     var click = r.auto
       ? 'upCustomise(\'' + h(ev.series) + '\',\'' + h(ev.start.slice(0, 10)) + '\')'
       : 'upEdit(' + r.idx + ')';
@@ -179,10 +297,14 @@
       '</button>';
   }
 
+  // Whether a draft's date has gone by, worked out now rather than when it was fetched.
+  function hintPast(hint) { return !!(hint && hint.date) && hint.date < todayISO(); }
+
   function draftRowHTML(dr) {
     var first = String(dr.caption || '').split(/\n/).find(function (l) { return l.trim(); }) || '(no caption)';
     var on = st.view === 'paste' && st.pasteDraft === dr.id;
-    var hint = dr.hint || {};
+    var hint = Object.assign({}, dr.hint || {});
+    hint.past = hintPast(hint);
     var badges = '';
     if (hint.date) {
       var d = E.parseLocal(hint.date);
@@ -211,7 +333,7 @@
     if (!st.loaded) { el.innerHTML = '<p class="up-muted">Not loaded.</p>'; return; }
     var now = new Date();
     var groups = rowsFor(now);
-    var rank = function (d) { var x = d.hint || {}; return x.isEvent && !x.past ? 0 : (x.isEvent ? 2 : 1); };
+    var rank = function (d) { var x = d.hint || {}; return x.isEvent && !hintPast(x) ? 0 : (x.isEvent ? 2 : 1); };
     var drafts = st.drafts.filter(function (d) { return d.status === 'new'; })
       .sort(function (a, b) { return rank(a) - rank(b) || String(b.postedAt || b.added || '').localeCompare(String(a.postedAt || a.added || '')); });
     var fetched = st.lastFetched ? 'fetched ' + h(String(st.lastFetched).slice(0, 10)) : (st.feedUrl ? 'not fetched yet' : 'no feed set up');
@@ -232,7 +354,7 @@
     if (groups.finished.length) {
       html += '<div class="up-group"><div class="up-group__head">Finished <span>' + groups.finished.length + '</span>' +
         '<button type="button" class="btn btn-ghost btn-sm" onclick="upClearFinished()" title="Remove finished entries from upcoming-events.json. They already no longer show on the site.">Clear</button></div>' +
-        '<p class="up-muted" style="margin:0 0 6px">No longer shown on the site. To keep one in the archive, add it in Events mode with its photos.</p>' +
+        '<p class="up-muted" style="margin:0 0 6px">No longer shown on the site. "→ Archive" starts its Past Events entry; add the photos there.</p>' +
         groups.finished.map(rowHTML).join('') + '</div>';
     }
     el.innerHTML = html;
@@ -289,6 +411,8 @@
       '<div class="up-preview" id="up_preview"></div>' +
       '<div class="up-formfoot">' +
         (st.editIdx != null ? '<button type="button" class="btn btn-err btn-sm" onclick="upDelete()">Delete</button>' : '') +
+        (st.editIdx != null && isFinished(st.events[st.editIdx])
+          ? '<button type="button" class="btn btn-ghost btn-sm" onclick="upSaveAndArchive()" title="Save, then start its Past Events entry">Save &amp; → Archive</button>' : '') +
         '<span style="flex:1"></span>' +
         '<button type="button" class="btn btn-ghost" onclick="upCancel()">Cancel</button>' +
         '<button type="button" class="btn btn-primary" onclick="upSave()">Save to list</button>' +
@@ -339,6 +463,11 @@
     syncLinkButton();
     updatePreview();
   };
+
+  function isFinished(raw) {
+    var ev = E.normalise(raw);
+    return !!ev && ev.endAt < new Date();
+  }
 
   function seriesPlaceholders() {
     var s = E.SERIES[$('up_series').value] || E.SERIES['one-off'];
@@ -466,7 +595,7 @@
       st.drafts = out.file.drafts;
       st.lastFetched = out.file.lastFetched;
       if (out.added.length) st.draftsDirty = true;
-      var events = out.added.filter(function (d) { return d.hint && d.hint.isEvent && !d.hint.past; }).length;
+      var events = out.added.filter(function (d) { return d.hint && d.hint.isEvent && !hintPast(d.hint); }).length;
       note(out.added.length
         ? out.added.length + ' new post' + (out.added.length > 1 ? 's' : '') + ' drafted' + (events ? ', ' + events + ' with an upcoming date' : '')
         : 'No new posts (' + IG.postsOf(feed).length + ' in the feed, all already drafted)', 'ok');
@@ -561,6 +690,12 @@
     st.view = 'form'; st.editIdx = st.events.findIndex(function (e) { return e.id === id; }); st.formRaw = Object.assign({}, entry);
     render();
     note('Saved to list. Push to publish.', 'ok');
+    return true;
+  };
+
+  // Saving re-sorts the list, so archive whatever index the saved entry ends up at.
+  window.upSaveAndArchive = function () {
+    if (window.upSave() === true) window.upArchive(st.editIdx);
   };
 
   window.upDelete = function () {
@@ -606,7 +741,9 @@
   window.upParse = async function () {
     var caption = $('up_pasteCaption').value;
     if (!caption.trim()) { note('Paste a caption first'); return; }
-    var parsed = P.parse(caption, { url: $('up_pasteUrl').value });
+    var open = st.pasteDraft ? st.drafts.find(function (d) { return d.id === st.pasteDraft; }) : null;
+    var posted = open && open.postedAt ? IG.postedDate({ timestamp: open.postedAt }) : null;
+    var parsed = P.parse(caption, { url: $('up_pasteUrl').value, now: posted || undefined });
     var raw = {
       series: parsed.series, title: parsed.title, kind: parsed.kind, flag: parsed.flag,
       start: parsed.start, end: parsed.end, venue: parsed.venue, address: parsed.address,

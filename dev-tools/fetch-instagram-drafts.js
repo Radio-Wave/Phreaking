@@ -5,8 +5,9 @@
  * Run by .github/workflows/instagram-drafts.yml once a day, or by hand:
  *   node dev-tools/fetch-instagram-drafts.js
  *
- * The feed URL comes from json/instagram-drafts.json ("feedUrl", set in the
- * editor's 📅 Upcoming → ⚙ Feed), or INSTAGRAM_FEED_URL to override it.
+ * The feed URL is INSTAGRAM_FEED_URL if set, else json/instagram-drafts.json
+ * "feedUrl" (editor → 📅 Upcoming → ⚙ Feed), else the built-in Phreaking feed
+ * (DEFAULT_FEED_URL in scripts/instagram-feed.js).
  * Writes the file only when there are new posts, so a quiet day makes no
  * commit. Exits 0 with a message when no feed is set up yet.
  * ======================================================================== */
@@ -20,7 +21,7 @@ const FILE = process.env.INSTAGRAM_DRAFTS_FILE || path.join(__dirname, '..', 'js
 
 async function main() {
   const current = fs.existsSync(FILE) ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : { drafts: [] };
-  const feedUrl = (process.env.INSTAGRAM_FEED_URL || current.feedUrl || '').trim();
+  const feedUrl = (process.env.INSTAGRAM_FEED_URL || current.feedUrl || Feed.DEFAULT_FEED_URL || '').trim();
   if (!feedUrl) {
     console.log('No Instagram feed URL set (json/instagram-drafts.json "feedUrl"). Nothing to do.');
     return;

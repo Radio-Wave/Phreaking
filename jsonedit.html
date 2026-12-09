@@ -710,6 +710,8 @@ body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;
 .up-row__main small{color:var(--muted);font-size:11px;}
 .up-row__title{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .up-row__cta{font-size:10px;color:var(--acc2);}
+.up-row--done{cursor:default;}
+.up-row__btns{display:flex;flex-direction:column;gap:4px;align-items:stretch;margin-left:auto;}
 .up-tag{display:inline-block;width:fit-content;font-size:9px;text-transform:uppercase;letter-spacing:.06em;border:1px solid var(--brd);border-radius:3px;padding:1px 5px;margin-right:4px;color:var(--muted);}
 .up-tag--open-projector{border-color:#3b82f6;color:#93c5fd;}
 .up-tag--mixed-signals{border-color:#a855f7;color:#d8b4fe;}
@@ -2475,7 +2477,7 @@ function buildForm(){
     <div class="frow">
       <div class="field"><label>Exhibition${dv?' <span style="font-weight:400;color:var(--muted)">(optional)</span>':''}</label>
         <select id="ef-exh" data-prev="${esc(ev.exhibition||'')}" onchange="anChange(this,'exh','liveUp')">
-          ${exhOptions(ev.exhibition||'', dv)}
+          ${exhOptions(ev.exhibition||'', dv||!ev.exhibition)}
         </select></div>
       <div class="field"><label>Event Type</label>
         <select id="ef-type" data-prev="${esc(t||'')}" onchange="anChange(this,'type','liveUp')">
@@ -4079,6 +4081,40 @@ function submitNewEvent(){
     toast('Error: '+err.message);
     console.error('createEvent failed:', err);
   }
+}
+
+// ── ARCHIVE FROM UPCOMING ─────────────────────────────────
+// The Upcoming editor (scripts/jsonedit-upcoming.js) hands a finished event over
+// as a ready-made Past Events entry. It lands in Events mode like any new event,
+// so photos, exhibition and the "Show on Past Events page" box are set there and
+// it is pushed with schema.json as usual.
+function archiveHasEntry(id){
+  const ds=datasets[dsOf('events')];
+  return !!(ds&&Array.isArray(ds['@graph'])&&ds['@graph'].some(x=>x&&x['@id']===id));
+}
+async function addArchiveEntry(entry){
+  if(mode!=='events') setMode('events');
+  // setMode starts the schema.json fetch on a first visit; wait for it.
+  for(let i=0;i<150&&!datasets[dsOf('events')];i++) await new Promise(r=>setTimeout(r,100));
+  if(!datasets[dsOf('events')]) await loadFromSite();
+  if(!datasets[dsOf('events')]) throw new Error('schema.json did not load');
+  data=datasets[dsOf('events')];
+  if(!Array.isArray(data['@graph'])) data['@graph']=[];
+  const graph=data['@graph'];
+  const existing=graph.findIndex(x=>x&&x['@id']===entry['@id']);
+  if(existing>=0){ selectEvent(existing); return false; }
+  // Exhibitions double as series and venues (mixed-signals, lethaby-gallery):
+  // use one that matches, else leave it for the person to choose.
+  const venueKey=slug((entry.location&&entry.location.name)||'');
+  entry.exhibition = knownExhibitions.includes(entry.exhibition) ? entry.exhibition
+    : knownExhibitions.includes(venueKey) ? venueKey : '';
+  entry.sortOrder=getEvents().reduce((m,e)=>Math.max(m,e.sortOrder||0),0)+1;
+  graph.push(entry);
+  markUnsaved();
+  renderList(); renderPreview();
+  selectEvent(graph.length-1);
+  setStatus('Editing: '+entry.name, getEvents().length+' events');
+  return true;
 }
 
 // ── PREVIEW ───────────────────────────────────────────────
