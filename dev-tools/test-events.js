@@ -138,10 +138,10 @@ test('date parts', () => {
 /* ── B. caption parser ─────────────────────────────────────────────────── */
 test('extra links: unsafe dropped, host as default label, capped', () => {
   const ev = E.normalise({ start: '2027-01-14T19:00', links: [
-    { url: 'https://www.linktr.ee/phreaking' }, { label: 'Zine', url: '/assets/zine.pdf' },
+    { url: 'https://www.example.org/info' }, { label: 'Zine', url: '/assets/zine.pdf' },
     { label: 'Bad', url: 'javascript:alert(1)' }, { url: '' }, 'junk',
     { url: 'https://a.co' }, { url: 'https://b.co' }, { url: 'https://c.co' }] });
-  assert.deepStrictEqual(ev.links.slice(0, 2), [{ label: 'linktr.ee', url: 'https://www.linktr.ee/phreaking' }, { label: 'Zine', url: '/assets/zine.pdf' }]);
+  assert.deepStrictEqual(ev.links.slice(0, 2), [{ label: 'example.org', url: 'https://www.example.org/info' }, { label: 'Zine', url: '/assets/zine.pdf' }]);
   assert.strictEqual(ev.links.length, E.MAX_LINKS);
   assert.deepStrictEqual(E.normalise({ start: '2027-01-14' }).links, []);
 });
