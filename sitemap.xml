@@ -31,6 +31,11 @@
     <loc>https://phreaking.co.uk/does-cloud-compute-ever-precipitate/</loc>
   </url>
 
+  <!-- Events (upcoming) -->
+  <url>
+    <loc>https://phreaking.co.uk/events/</loc>
+  </url>
+
   <!-- Mixed Signals -->
   <url>
     <loc>https://phreaking.co.uk/mixed-signals/</loc>

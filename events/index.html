@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en" class="has-sidebar">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Events — Phreaking Collective</title>
+  <meta name="description" content="Upcoming events from the Phreaking Collective in London: Open Projector, Mixed Signals, talks, workshops, performances and screenings on computational and digital art.">
+  <link rel="canonical" href="https://phreaking.co.uk/events/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Events — Phreaking Collective">
+  <meta property="og:description" content="What's coming up: Open Projector, Mixed Signals and one-off events from the Phreaking Collective, London.">
+  <meta property="og:url" content="https://phreaking.co.uk/events/">
+  <meta property="og:image" content="https://phreaking.co.uk/assets/OpenProj/OpenProjectorGeneralWeb.jpeg">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/sidebar.css">
+  <link rel="stylesheet" href="/styles/stylesIndex.css">
+  <link rel="stylesheet" href="/styles/static-pages.css">
+  <link rel="stylesheet" href="/styles/events.css">
+  <link rel="icon" href="/assets/PhreakingLogoSquare_white.ico" sizes="any">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "@id": "https://phreaking.co.uk/events/#webpage",
+    "url": "https://phreaking.co.uk/events/",
+    "name": "Events — Phreaking Collective",
+    "inLanguage": "en-GB",
+    "isPartOf": { "@id": "https://phreaking.co.uk/#phreaking" },
+    "publisher": {
+      "@type": "Organization",
+      "@id": "https://phreaking.co.uk/#phreaking",
+      "name": "Phreaking Collective",
+      "url": "https://phreaking.co.uk/"
+    }
+  }
+  </script>
+</head>
+
+<body class="page-events">
+
+  <div data-sidebar data-sidebar-active="/events/"></div>
+
+  <main class="layout" role="main">
+    <section class="right">
+
+      <header class="ev-hero">
+        <p class="ev-eyebrow">Events / London</p>
+        <h1>Events</h1>
+        <p>
+          Meetups, jams, talks, workshops, performances and screenings from the Phreaking Collective.
+          New dates are announced on <a href="https://www.instagram.com/phreaking_collective/" target="_blank" rel="noopener">Instagram</a>
+          first, and land here as soon as they're confirmed.
+        </p>
+      </header>
+
+      <nav class="ev-tabs" aria-label="Events">
+        <a href="/events/" aria-current="page">Upcoming <span class="ev-tabs__badge" data-ev-count></span></a>
+        <a href="/mixed-signals/">Mixed Signals</a>
+        <a href="/open-projector/">Open Projector</a>
+        <a href="/past-events/">Archive</a>
+      </nav>
+
+      <!-- Filled from /json/upcoming-events.json by /scripts/events-page.js. -->
+      <section class="ev-section" aria-labelledby="ev-next-title">
+        <div class="ev-section__head">
+          <h2 id="ev-next-title">Next up</h2>
+        </div>
+        <div id="ev-next">
+          <noscript>
+            <div class="ev-empty">
+              <p>Open Projector runs on the last Tuesday of every month at Social, Copeland Park, 18:00–21:00.
+                 Mixed Signals dates are posted on the <a href="/mixed-signals/">Mixed Signals page</a>.</p>
+            </div>
+          </noscript>
+        </div>
+      </section>
+
+      <section class="ev-section" aria-labelledby="ev-list-title" id="ev-list-section" hidden>
+        <div class="ev-section__head">
+          <h2 id="ev-list-title">Coming up</h2>
+          <a href="/calendar/">Subscribe to the calendar ↗</a>
+        </div>
+        <ol class="ev-list" id="ev-list"></ol>
+      </section>
+
+      <section class="ev-section" aria-labelledby="ev-series-title">
+        <div class="ev-section__head">
+          <h2 id="ev-series-title">Regular series</h2>
+        </div>
+        <div class="ev-series">
+          <a class="ev-card" href="/open-projector/">
+            <img src="/assets/OpenProj/OpenProjectorGeneralWeb.jpeg" alt="Open Projector, the monthly meetup for computational artists" loading="lazy" decoding="async">
+            <div class="ev-card__body">
+              <span class="ev-tag ev-tag--open-projector">Monthly</span>
+              <h3>Open Projector</h3>
+              <p>A show and tell for artists, researchers and curious minds. Last Tuesday of every month at Social, Copeland Park.</p>
+              <p class="ev-card__next" data-series-next="open-projector"></p>
+            </div>
+          </a>
+          <a class="ev-card" href="/mixed-signals/">
+            <img src="/assets/MixedSignals/Mixed-Signals-Poster-general-homepage.webp" alt="Mixed Signals, a monthly computational art jam" loading="lazy" decoding="async">
+            <div class="ev-card__body">
+              <span class="ev-tag ev-tag--mixed-signals">Monthly</span>
+              <h3>Mixed Signals</h3>
+              <p>A computational art jam: a random material, process and subject, and a set time to make something.</p>
+              <p class="ev-card__next" data-series-next="mixed-signals"></p>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <section class="ev-section" aria-label="Past events">
+        <div class="ev-band">
+          <p>Talks, workshops, performances and screenings from BitRot, Does Cloud Compute (ever) Precipitate? and Can We Start Again?</p>
+          <a class="ev-btn" href="/past-events/">Browse the archive →</a>
+        </div>
+      </section>
+
+    </section>
+
+    <footer>&copy; Phreaking Collective<br><span class="footer-legal">Community Interest Company registered in England &amp; Wales &mdash; No.&nbsp;17419811</span></footer>
+  </main>
+
+  <script defer src="/scripts/sidebar.js"></script>
+  <script defer src="/scripts/calendar.js"></script>
+  <script defer src="/scripts/events-data.js"></script>
+  <script defer src="/scripts/events-page.js"></script>
+</body>
+
+</html>

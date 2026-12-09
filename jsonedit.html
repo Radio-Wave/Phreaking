@@ -687,6 +687,82 @@ body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;
 #prevOverlay .fn-film-artists{color:#d0d0d0;font-size:11px;margin-bottom:5px;}
 #prevOverlay .fn-film-desc{margin:5px 0 10px;color:#efefef;font-size:11px;line-height:1.7;}
 #prevOverlay .fn-empty{color:#bdbdbd;font-size:11px;}
+
+/* ── 📅 Upcoming modal (scripts/jsonedit-upcoming.js) ── */
+#upModal .modal{width:1120px;max-width:96vw;height:86vh;max-height:86vh;display:flex;flex-direction:column;overflow:hidden;padding:18px 20px;}
+.up-top{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.up-top h3{margin:0 !important;flex:1;}
+.up-body{flex:1;min-height:0;display:grid;grid-template-columns:340px 1fr;gap:16px;}
+.up-list{overflow-y:auto;border-right:1px solid var(--brd);padding-right:12px;}
+.up-main{overflow-y:auto;padding-right:4px;}
+.up-group{margin-bottom:16px;}
+.up-group__head{display:flex;align-items:center;gap:8px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px;}
+.up-group__head span{background:var(--inp);border:1px solid var(--brd);border-radius:10px;padding:0 7px;font-size:10px;}
+.up-group__head .btn{margin-left:auto;}
+.up-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--inp);border:1px solid var(--brd);border-radius:7px;padding:8px 10px;margin-bottom:5px;color:var(--ink);cursor:pointer;font:inherit;}
+.up-row:hover{border-color:#444;}
+.up-row.on{border-color:var(--accent);background:rgba(99,102,241,.1);}
+.up-row.auto{opacity:.6;border-style:dashed;}
+.up-row.auto:hover{opacity:1;}
+.up-row__date{flex:0 0 44px;text-align:center;font-family:var(--mono);font-size:10px;line-height:1.2;color:var(--muted);}
+.up-row__date b{display:block;font-size:18px;color:var(--ink);}
+.up-row__main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.up-row__main small{color:var(--muted);font-size:11px;}
+.up-row__title{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.up-row__cta{font-size:10px;color:var(--acc2);}
+.up-row--done{cursor:default;}
+.up-row__btns{display:flex;flex-direction:column;gap:4px;align-items:stretch;margin-left:auto;}
+.up-tag{display:inline-block;width:fit-content;font-size:9px;text-transform:uppercase;letter-spacing:.06em;border:1px solid var(--brd);border-radius:3px;padding:1px 5px;margin-right:4px;color:var(--muted);}
+.up-tag--open-projector{border-color:#3b82f6;color:#93c5fd;}
+.up-tag--mixed-signals{border-color:#a855f7;color:#d8b4fe;}
+.up-tag--one-off{border-color:var(--ok);color:#86efac;}
+.up-tag--warn{border-color:var(--warn);color:var(--warn);}
+.up-tag--auto{border-style:dashed;}
+.up-muted{color:var(--muted);font-size:12px;line-height:1.5;}
+.up-warn{color:var(--warn);}
+.up-h{font-size:14px;margin:0 0 12px;}
+.up-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;}
+.up-span2{grid-column:span 2;}
+.up-linkrow{display:grid;grid-template-columns:1fr 2fr auto;gap:6px;margin-bottom:6px;}
+.up-times{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.up-field{display:flex;flex-direction:column;gap:4px;}
+.up-field label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;}
+.up-field small{font-size:11px;color:var(--muted);line-height:1.4;}
+.up-field input,.up-field select,.up-field textarea{background:var(--inp);border:1px solid var(--brd);color:var(--ink);border-radius:5px;padding:7px 9px;font:13px var(--ui);width:100%;}
+.up-field textarea{resize:vertical;font-family:var(--mono);font-size:12px;line-height:1.5;}
+.up-field input:focus,.up-field select:focus,.up-field textarea:focus{outline:none;border-color:var(--accent);}
+.up-file{margin-top:4px;width:fit-content;cursor:pointer;}
+.up-file input{display:none;}
+.up-imgprev img{max-width:100%;max-height:180px;border-radius:5px;border:1px solid var(--brd);}
+.up-checks{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted);}
+.up-checks label{display:flex;gap:7px;align-items:center;cursor:pointer;}
+.up-notes{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.4);border-radius:7px;padding:9px 12px;margin-bottom:12px;font-size:12px;line-height:1.5;}
+.up-notes ul{margin:4px 0 0 18px;padding:0;}
+.up-preview{margin-top:14px;padding:10px 12px;border:1px solid var(--brd);border-radius:7px;font-size:12px;line-height:1.6;color:var(--muted);}
+.up-preview b{color:var(--ink);}
+.up-formfoot{display:flex;gap:8px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--brd);}
+.up-empty{padding:40px 10px;text-align:center;}
+.up-empty p{color:var(--muted);font-size:13px;}
+.up-foot{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--brd);}
+.up-row__thumb{flex:0 0 44px;width:44px;height:44px;object-fit:cover;border-radius:4px;border:1px solid var(--brd);}
+.up-fetched{margin-left:auto;text-transform:none;letter-spacing:0;font-size:10px;}
+.up-post{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;}
+.up-post img{width:120px;height:120px;object-fit:cover;border-radius:6px;border:1px solid var(--brd);flex:0 0 120px;}
+.up-post p{margin:0;}
+.up-related{border:1px solid var(--brd);border-radius:8px;padding:8px 10px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;font-size:12px;}
+.up-related--same{border-color:var(--acc2);}
+.up-related__row{display:flex;align-items:center;gap:8px;}
+.up-related__main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.up-related__main small{color:var(--muted);}
+.up-media{display:flex;flex-wrap:wrap;gap:6px;}
+.up-media button{padding:0;border:2px solid transparent;border-radius:6px;background:none;cursor:pointer;line-height:0;}
+.up-media button.on{border-color:var(--acc2);}
+.up-media img{width:72px;height:72px;object-fit:cover;border-radius:4px;}
+.up-steps{margin:0 0 12px 18px;padding:0;font-size:12px;line-height:1.7;color:var(--muted);}
+.up-steps code{font-family:var(--mono);font-size:11px;}
+#upPushBtn:disabled{opacity:.4;cursor:not-allowed;}
+.up-foot #upStatus{flex:1;font-size:12px;color:var(--muted);}
+@media(max-width:820px){.up-body{grid-template-columns:1fr;}.up-list{border-right:0;max-height:35vh;}}
 </style>
 </head>
 <body>
@@ -723,6 +799,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;
     <option value="cwsa">Render: Can We Start Again?</option>
   </select>
   <div class="tb-right">
+    <button class="btn btn-ghost btn-sm" onclick="openUpModal()" title="Upcoming events and Instagram drafts (/events/, Mixed Signals and Open Projector next dates)">📅 Upcoming<span id="upBadge" style="display:none;margin-left:4px;color:var(--warn)"></span></button>
     <button class="btn btn-ghost btn-sm" onclick="openArchiveModal()" title="Sync the Open Projector archive from the Google Sheet">🗂 OP Archive</button>
     <div class="sep"></div>
     <div class="udot" id="udot" title="Unsaved changes"></div>
@@ -1181,6 +1258,31 @@ body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;
   </div>
 </div>
 
+<!-- 📅 Upcoming events + Instagram drafts (scripts/jsonedit-upcoming.js) -->
+<div class="modal-ov" id="upModal">
+  <div class="modal">
+    <div class="up-top">
+      <h3>Upcoming events</h3>
+      <button class="btn btn-primary btn-sm" onclick="upFetchInstagram()" title="Read new posts from the Instagram feed into Drafts">🔄 Fetch from Instagram</button>
+      <button class="btn btn-ghost btn-sm" onclick="upFeedSettings()" title="Instagram feed settings">⚙ Feed</button>
+      <button class="btn btn-ghost btn-sm" onclick="upPaste()">📥 Paste a post</button>
+      <button class="btn btn-ghost btn-sm" onclick="upNew()">+ New event</button>
+      <button class="btn btn-ghost btn-sm" onclick="upReload()" title="Reload upcoming-events.json and instagram-drafts.json">↺ Reload</button>
+      <a class="btn btn-ghost btn-sm" href="/events/" target="_blank" rel="noopener">View /events/ ↗</a>
+    </div>
+    <div class="up-body">
+      <div class="up-list" id="upList"></div>
+      <div class="up-main" id="upMain"></div>
+    </div>
+    <div class="up-foot">
+      <span id="upStatus"></span>
+      <button class="btn btn-ghost" onclick="closeUpModal()">Close</button>
+      <button class="btn btn-ok" onclick="upDownload()">↓ Download JSON</button>
+      <button class="btn btn-primary" id="upPushBtn" disabled onclick="upPush()">↑ Push to GitHub</button>
+    </div>
+  </div>
+</div>
+
 <!-- Open Projector Archive Sync Modal -->
 <div class="modal-ov" id="archiveModal">
   <div class="modal" style="width:640px;max-width:92vw;">
@@ -1213,6 +1315,10 @@ body{background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px;
      The flag stops it from trying to hydrate this page, which is not that page. -->
 <script>window.__PE_NO_AUTO_INIT__ = true;</script>
 <script src="/scripts/past-events.js"></script>
+<script src="/scripts/events-data.js"></script>
+<script src="/scripts/event-caption-parser.js"></script>
+<script src="/scripts/instagram-feed.js"></script>
+<script src="/scripts/jsonedit-upcoming.js"></script>
 
 <!-- Same trick as past-events.js above: the editor's Artwork preview runs the
      REAL card/modal renderer that the exhibition pages run, so there is one
@@ -2380,7 +2486,7 @@ function buildForm(){
     <div class="frow">
       <div class="field"><label>Exhibition${dv?' <span style="font-weight:400;color:var(--muted)">(optional)</span>':''}</label>
         <select id="ef-exh" data-prev="${esc(ev.exhibition||'')}" onchange="anChange(this,'exh','liveUp')">
-          ${exhOptions(ev.exhibition||'', dv)}
+          ${exhOptions(ev.exhibition||'', dv||!ev.exhibition)}
         </select></div>
       <div class="field"><label>Event Type</label>
         <select id="ef-type" data-prev="${esc(t||'')}" onchange="anChange(this,'type','liveUp')">
@@ -3984,6 +4090,40 @@ function submitNewEvent(){
     toast('Error: '+err.message);
     console.error('createEvent failed:', err);
   }
+}
+
+// ── ARCHIVE FROM UPCOMING ─────────────────────────────────
+// The Upcoming editor (scripts/jsonedit-upcoming.js) hands a finished event over
+// as a ready-made Past Events entry. It lands in Events mode like any new event,
+// so photos, exhibition and the "Show on Past Events page" box are set there and
+// it is pushed with schema.json as usual.
+function archiveHasEntry(id){
+  const ds=datasets[dsOf('events')];
+  return !!(ds&&Array.isArray(ds['@graph'])&&ds['@graph'].some(x=>x&&x['@id']===id));
+}
+async function addArchiveEntry(entry){
+  if(mode!=='events') setMode('events');
+  // setMode starts the schema.json fetch on a first visit; wait for it.
+  for(let i=0;i<150&&!datasets[dsOf('events')];i++) await new Promise(r=>setTimeout(r,100));
+  if(!datasets[dsOf('events')]) await loadFromSite();
+  if(!datasets[dsOf('events')]) throw new Error('schema.json did not load');
+  data=datasets[dsOf('events')];
+  if(!Array.isArray(data['@graph'])) data['@graph']=[];
+  const graph=data['@graph'];
+  const existing=graph.findIndex(x=>x&&x['@id']===entry['@id']);
+  if(existing>=0){ selectEvent(existing); return false; }
+  // Exhibitions double as series and venues (mixed-signals, lethaby-gallery):
+  // use one that matches, else leave it for the person to choose.
+  const venueKey=slug((entry.location&&entry.location.name)||'');
+  entry.exhibition = knownExhibitions.includes(entry.exhibition) ? entry.exhibition
+    : knownExhibitions.includes(venueKey) ? venueKey : '';
+  entry.sortOrder=getEvents().reduce((m,e)=>Math.max(m,e.sortOrder||0),0)+1;
+  graph.push(entry);
+  markUnsaved();
+  renderList(); renderPreview();
+  selectEvent(graph.length-1);
+  setStatus('Editing: '+entry.name, getEvents().length+' events');
+  return true;
 }
 
 // ── PREVIEW ───────────────────────────────────────────────
