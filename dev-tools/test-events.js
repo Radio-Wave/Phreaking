@@ -458,6 +458,19 @@ test('prune shrinks old finished drafts to tombstones that still block re-adding
   assert.strictEqual(IG.merge({ drafts: pruned }, FEED, later).added.length, 0);
 });
 
+test('every picture of a post: carousel slides, single image, video cover', () => {
+  const sz = (u) => ({ large: { mediaUrl: u } });
+  const carousel = { id: 'c', mediaType: 'CAROUSEL_ALBUM', children: [
+    { mediaType: 'IMAGE', sizes: sz('https://x/1.webp') }, { mediaType: 'VIDEO', thumbnailUrl: 'https://x/2.jpg' },
+    { mediaType: 'IMAGE', sizes: sz('https://x/1.webp') }] };
+  assert.deepStrictEqual(IG.imagesOf(carousel), ['https://x/1.webp', 'https://x/2.jpg'], 'slides in order, no repeats');
+  assert.deepStrictEqual(IG.imagesOf({ mediaType: 'IMAGE', sizes: sz('https://x/a.webp') }), ['https://x/a.webp']);
+  assert.deepStrictEqual(IG.imagesOf({ mediaType: 'VIDEO', thumbnailUrl: 'https://x/v.jpg' }), ['https://x/v.jpg']);
+  const d = IG.draftFromPost(Object.assign({ permalink: 'https://www.instagram.com/p/c/', caption: '' }, carousel), new Date());
+  assert.deepStrictEqual(d.images, ['https://x/1.webp', 'https://x/2.jpg']);
+  assert.strictEqual(d.image, 'https://x/1.webp');
+});
+
 test('a caption\'s date is read relative to when it was posted', () => {
   const post = { id: 'p1', permalink: 'https://www.instagram.com/p/p1/', timestamp: '2026-11-18T10:00:00+0000',
     caption: 'Open Projector returns on 24 Nov! 18:00-21:00' };

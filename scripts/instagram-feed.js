@@ -58,6 +58,17 @@
     return str(post.mediaUrl);
   }
 
+  /* Every picture in a post: each slide of a carousel, else the one image (a
+   * video's cover). Used to choose the poster when posts are merged. */
+  var MAX_IMAGES = 10;
+  function imagesOf(post) {
+    var list = post.mediaType === 'CAROUSEL_ALBUM' && Array.isArray(post.children) && post.children.length
+      ? post.children.map(imageOf) : [imageOf(post)];
+    var out = [];
+    list.forEach(function (u) { if (u && out.indexOf(u) < 0 && out.length < MAX_IMAGES) out.push(u); });
+    return out;
+  }
+
   function normalisePermalink(url) {
     var m = /instagram\.com\/(?:[\w.]+\/)?(p|reel|tv)\/([\w-]+)/i.exec(str(url));
     return m ? 'https://www.instagram.com/' + m[1].toLowerCase() + '/' + m[2] + '/' : str(url);
@@ -84,6 +95,7 @@
       url: normalisePermalink(post.permalink),
       caption: caption,
       image: imageOf(post),
+      images: imagesOf(post),
       imageAlt: str(post.altText),
       mediaType: str(post.mediaType),
       postedAt: str(post.timestamp),
@@ -153,6 +165,7 @@
     DEFAULT_FEED_URL: DEFAULT_FEED_URL,
     postsOf: postsOf,
     imageOf: imageOf,
+    imagesOf: imagesOf,
     draftFromPost: draftFromPost,
     merge: merge,
     prune: prune,

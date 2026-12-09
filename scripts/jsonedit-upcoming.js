@@ -48,6 +48,7 @@
     pasteDraft: null,       // draft id open in the paste view
     notes: [],
     images: {},             // repo path -> { b64, dataUrl } staged for push
+    mediaPool: [],          // pictures from the post(s) a form was made from: [{ url, alt }]
   };
 
   function $(id) { return document.getElementById(id); }
@@ -297,6 +298,132 @@
       '</button>';
   }
 
+  /* ── Merging posts ────────────────────────────────────────────────────
+   * Two posts about one event (an announcement and a reminder, say) make one
+   * entry on the site. Merging marks the second draft "merged" into the first:
+   * it leaves the list but its pictures join the first's, to pick the poster
+   * from. "Split off" undoes it. A post about an event that is already in the
+   * list can instead be added to that event. */
+  function draftById(id) { return st.drafts.find(function (d) { return d.id === id; }); }
+  function mergedInto(dr) {
+    return st.drafts.filter(function (d) { return d.status === 'merged' && d.mergedInto === dr.id; });
+  }
+  function draftImages(dr) {
+    var list = Array.isArray(dr.images) && dr.images.length ? dr.images : (dr.image ? [dr.image] : []);
+    return list.map(function (u) { return { url: u, alt: dr.imageAlt || '' }; });
+  }
+  function mediaPool(dr) {
+    var out = [];
+    [dr].concat(mergedInto(dr)).forEach(function (d) {
+      draftImages(d).forEach(function (m) { if (!out.some(function (x) { return x.url === m.url; })) out.push(m); });
+    });
+    return out;
+  }
+  function draftDate(dr) { return (dr && dr.hint && dr.hint.date) || ''; }
+  function sameDate(dr) {
+    var date = draftDate(dr);
+    if (!date) return { drafts: [], events: [] };
+    return {
+      drafts: st.drafts.filter(function (d) { return d !== dr && d.status === 'new' && draftDate(d) === date; }),
+      events: st.events.map(function (e, i) { return { raw: e, idx: i }; })
+        .filter(function (x) { return String(x.raw.start || '').slice(0, 10) === date; })
+    };
+  }
+  function firstLine(dr) {
+    return (String(dr.caption || '').split(/\n/).find(function (l) { return l.trim(); }) || '(no caption)').slice(0, 70);
+  }
+  function thumbHTML(url) {
+    return url && /^https:\/\//.test(url) ? '<img class="up-row__thumb" src="' + h(url) + '" alt="" loading="lazy">' : '<span class="up-row__date">📥</span>';
+  }
+
+  function relatedHTML(dr) {
+    var merged = mergedInto(dr);
+    var same = sameDate(dr);
+    var html = '';
+    if (merged.length) {
+      html += '<div class="up-related"><b>Merged into this draft</b>' + merged.map(function (m) {
+        return '<div class="up-related__row">' + thumbHTML(m.image) +
+          '<span class="up-related__main">' + h(firstLine(m)) + '<small>' + draftImages(m).length + ' image' + (draftImages(m).length === 1 ? '' : 's') +
+            (m.url ? ' · <a href="' + h(m.url) + '" target="_blank" rel="noopener">post ↗</a>' : '') + '</small></span>' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="upUseCaption(\'' + h(m.id) + '\')" title="Put this post\'s caption in the box above">Use caption</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="upSplitDraft(\'' + h(m.id) + '\')" title="Undo the merge: make it its own draft again">Split off</button>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+    if (same.drafts.length || same.events.length) {
+      var d = E.parseLocal(draftDate(dr));
+      var label = d ? E.dateParts({ startAt: d, endAt: d }).short : draftDate(dr);
+      html += '<div class="up-related up-related--same"><b>Also about ' + h(label) + '</b>' +
+        same.events.map(function (x) {
+          var ev = E.normalise(x.raw);
+          return '<div class="up-related__row"><span class="up-row__date">📅</span>' +
+            '<span class="up-related__main">' + h(ev ? ev.title : x.raw.title || 'Event') + '<small>already in the event list</small></span>' +
+            '<button type="button" class="btn btn-primary btn-sm" onclick="upAttachToEvent(' + x.idx + ')" title="Use this post for that event (its pictures, its link) instead of making a second entry">Add this post to it</button></div>';
+        }).join('') +
+        same.drafts.map(function (o) {
+          return '<div class="up-related__row">' + thumbHTML(o.image) +
+            '<span class="up-related__main">' + h(firstLine(o)) + '<small>' + (o.postedAt ? 'posted ' + h(String(o.postedAt).slice(0, 10)) : '') + '</small></span>' +
+            '<button type="button" class="btn btn-primary btn-sm" onclick="upMergeDraft(\'' + h(o.id) + '\')" title="One event from both posts: its pictures join this draft\'s">Merge into this</button></div>';
+        }).join('') +
+        '<small class="up-muted">Several posts about one event become one entry on the site.</small></div>';
+    }
+    return html;
+  }
+
+  window.upMergeDraft = function (otherId) {
+    var host = draftById(st.pasteDraft), other = draftById(otherId);
+    if (!host || !other || host === other) return;
+    st.drafts.forEach(function (d) { if (d.mergedInto === other.id) d.mergedInto = host.id; });
+    other.status = 'merged'; other.mergedInto = host.id;
+    st.draftsDirty = true;
+    render();
+    note('Merged: one event, pictures from both posts', 'ok');
+  };
+  window.upSplitDraft = function (id) {
+    var d = draftById(id);
+    if (!d) return;
+    d.status = 'new'; delete d.mergedInto;
+    st.draftsDirty = true;
+    render();
+  };
+  window.upUseCaption = function (id) {
+    var d = draftById(id);
+    if (d && $('up_pasteCaption')) $('up_pasteCaption').value = d.caption || '';
+  };
+  window.upAttachToEvent = function (idx) {
+    var dr = draftById(st.pasteDraft);
+    if (!dr || !st.events[idx]) return;
+    var raw = Object.assign({}, st.events[idx]);
+    if (!raw.instagramUrl && dr.url) raw.instagramUrl = dr.url;
+    st.fromDraft = dr.id;
+    st.mediaPool = mediaPool(dr);
+    st.notes = ['Adding the post to this event. Pick one of its pictures below to replace the poster, or save to keep the current one.'];
+    openForm(raw, idx);
+  };
+
+  /* Use a picture from the post(s) as the poster: copied to the site. */
+  window.upPickMedia = async function (i) {
+    var m = st.mediaPool[i];
+    if (!m) return;
+    document.querySelectorAll('.up-media button').forEach(function (b, j) { b.classList.toggle('on', j === i); });
+    $('upStatus').textContent = 'Copying the picture…';
+    var name = E.slugify($('up_title').value || $('up_series').value || 'event') + '-' + ($('up_date').value || todayISO());
+    var local = await copyRemoteImage(m.url, name);
+    $('up_image').value = local || m.url;
+    if (!$('up_imageAlt').value && m.alt) $('up_imageAlt').value = m.alt;
+    $('up_imgprev').innerHTML = '<img src="' + h(local && st.images[local.slice(1)] ? st.images[local.slice(1)].dataUrl : m.url) + '" alt="">';
+    $('upStatus').textContent = local ? 'Picture copied: it is pushed with the events.' : 'Could not copy the picture, so it is linked from Behold instead.';
+    updatePreview();
+  };
+
+  function mediaHTML() {
+    if (!st.mediaPool.length) return '';
+    return '<div class="up-span2 up-field"><label>Pictures from the post' + (st.mediaPool.length > 1 ? 's' : '') + '</label>' +
+      '<div class="up-media">' + st.mediaPool.map(function (m, i) {
+        return '<button type="button" onclick="upPickMedia(' + i + ')" title="Use as the poster"><img src="' + h(m.url) + '" alt="" loading="lazy"></button>';
+      }).join('') + '</div><small>Click one to use it as the poster.</small></div>';
+  }
+
   // Whether a draft's date has gone by, worked out now rather than when it was fetched.
   function hintPast(hint) { return !!(hint && hint.date) && hint.date < todayISO(); }
 
@@ -315,6 +442,12 @@
       badges += '<span class="up-tag">no date</span>';
     }
     if (hint.series && hint.series !== 'one-off') badges += '<span class="up-tag up-tag--' + h(hint.series) + '">' + h(E.SERIES[hint.series].tag) + '</span>';
+    var extra = mergedInto(dr).length;
+    if (extra) badges += '<span class="up-tag">+' + extra + ' merged</span>';
+    var same = sameDate(dr);
+    if (same.drafts.length || same.events.length) {
+      badges += '<span class="up-tag up-tag--warn" title="' + (same.events.length ? 'An event on this date is already in the list' : 'Another draft is about the same date') + '">⧉ same date</span>';
+    }
     var thumb = dr.image && /^https:\/\//.test(dr.image)
       ? '<img class="up-row__thumb" src="' + h(dr.image) + '" alt="" loading="lazy">'
       : '<span class="up-row__date">📥</span>';
@@ -401,6 +534,7 @@
         '<label class="btn btn-ghost btn-sm up-file">↑ Upload image<input type="file" accept="image/*" onchange="upImageFile(event)"></label>',
         'Save the image from the post and upload it here. Converted to WebP and pushed to /assets/events/.') +
       '<div class="up-imgprev" id="up_imgprev">' + (imgPreview ? '<img src="' + h(imgPreview) + '" alt="">' : '') + '</div>' +
+      mediaHTML() +
       fieldHTML('Image description (alt text)', '<input id="up_imageAlt" value="' + h(raw.imageAlt || '') + '">') +
       fieldHTML('Instagram post', '<input id="up_instagramUrl" value="' + h(raw.instagramUrl || '') + '" placeholder="https://www.instagram.com/p/…">') +
       '<div class="up-span2 up-checks">' +
@@ -534,6 +668,7 @@
         (dr.url ? ' <a href="' + h(dr.url) + '" target="_blank" rel="noopener">Open post ↗</a>' : '') + '</p></div>'
       : '<p class="up-muted" style="margin-top:0">Paste an announcement caption from Instagram. The parser fills in what it can; you check it before anything is saved. ' +
       'Nothing goes on the site until you push.</p>') +
+      (dr ? relatedHTML(dr) : '') +
       '<div class="up-field"><label>Instagram post link</label><input id="up_pasteUrl" placeholder="https://www.instagram.com/p/…" value="' + h(dr ? dr.url || '' : '') + '"></div>' +
       '<div class="up-field"><label>Caption</label><textarea id="up_pasteCaption" rows="12" placeholder="OPEN PROJECTOR #13 -- 26.01.27&#10;18:00 - 21:00&#10;📍 Social, Copeland Park">' + h(dr ? dr.caption || '' : '') + '</textarea></div>' +
       '<div class="up-formfoot">' +
@@ -655,16 +790,16 @@
     if ((st.dirty || st.draftsDirty) && !window.confirm('Discard unsaved upcoming-event changes and reload?')) return;
     load();
   };
-  window.upNew = function () { st.notes = []; st.fromDraft = null; openForm({ series: 'one-off' }, null); };
-  window.upEdit = function (idx) { st.notes = []; st.fromDraft = null; openForm(Object.assign({}, st.events[idx]), idx); };
+  window.upNew = function () { st.notes = []; st.mediaPool = []; st.fromDraft = null; openForm({ series: 'one-off' }, null); };
+  window.upEdit = function (idx) { st.notes = []; st.mediaPool = []; st.fromDraft = null; openForm(Object.assign({}, st.events[idx]), idx); };
   window.upCustomise = function (series, date) {
     st.notes = ['This replaces the automatic ' + E.SERIES[series].name + ' session for this month. Set a label (e.g. "Special edition"), change the time, or set Status to cancelled.'];
-    st.fromDraft = null;
+    st.fromDraft = null; st.mediaPool = [];
     var s = E.SERIES[series];
     openForm({ series: series, start: date + 'T' + s.startTime, end: date + 'T' + s.endTime }, null);
   };
   window.upSeriesChanged = function () { seriesPlaceholders(); updatePreview(); };
-  window.upCancel = function () { st.view = 'empty'; st.editIdx = null; st.pasteDraft = null; st.notes = []; render(); };
+  window.upCancel = function () { st.view = 'empty'; st.mediaPool = []; st.editIdx = null; st.pasteDraft = null; st.notes = []; render(); };
 
   window.upSave = function () {
     var raw = readForm();
@@ -759,6 +894,8 @@
     if (parsed.series !== 'one-off') st.notes.push('Read as ' + E.SERIES[parsed.series].name + ': blank fields use its usual venue, times and link.');
     if (!parsed.instagramUrl && $('up_pasteUrl').value.trim()) st.notes.push('That link does not look like an Instagram post.');
     var dr = st.pasteDraft ? st.drafts.find(function (d) { return d.id === st.pasteDraft; }) : null;
+    st.mediaPool = dr ? mediaPool(dr) : [];
+    if (st.mediaPool.length > 1) st.notes.push(st.mediaPool.length + ' pictures from ' + (mergedInto(dr).length ? 'the merged posts' : 'the post') + ': choose the poster under "Pictures from the posts".');
     if (dr && dr.image) {
       $('upStatus').textContent = 'Copying the post image…';
       var name = E.slugify(raw.title || 'event') + '-' + (String(raw.start || '').slice(0, 10) || todayISO());
@@ -800,9 +937,16 @@
       var res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) return '';
       var blob = await res.blob();
-      if (!/^image\//.test(blob.type) || blob.size > 3e6) return '';
-      if (blob.type !== 'image/webp') return '';
-      return stageDataUrl(await blobToDataUrl(blob), name);
+      if (!/^image\//.test(blob.type) || blob.size > 8e6) return '';
+      if (blob.type === 'image/webp' && blob.size <= 3e6) return stageDataUrl(await blobToDataUrl(blob), name);
+      // JPEG/PNG (or a large WebP): re-encode as WebP, at most 1600px.
+      var bmp = await createImageBitmap(blob);
+      var scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      var dataUrl = c.toDataURL('image/webp', 0.85);
+      return /^data:image\/webp/.test(dataUrl) ? stageDataUrl(dataUrl, name) : '';
     } catch (e) {
       return '';
     }
