@@ -1727,6 +1727,7 @@
   function openPnModal(slug, writeUrl) {
     var card = DETAIL_CARDS[slug];
     if (!card) return;
+    if (CARD_MODAL) CARD_MODAL.close(false);
     var kind = kindOfCard(card);
     var k = DETAIL_KINDS[kind];
     var c = k.cls;
@@ -1812,6 +1813,94 @@
     fig.style.height = '';
   }
 
+  /* ── Every other card: the shared event pop-up ────────────────────────
+   * Cards without a baked detail block (talks, workshops, screenings…) open
+   * in scripts/event-modal.js, read straight from the card: title, type,
+   * date, venue, photos, description and its link. Each has a link of its
+   * own, /past-events/#<card id>. */
+  var PLAIN_CARDS = {};
+  var CARD_MODAL = null;
+  var DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  function ordinalDay(n) {
+    var s = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+    return n + s;
+  }
+
+  /* "2026-10-15T16:00" / "2026-10-15T18:00" -> day + time; "2026" -> "2026". */
+  function cardWhen(card) {
+    var metaOf = function (p) { var m = card.querySelector(':scope > meta[itemprop="' + p + '"]'); return m ? m.getAttribute('content') || '' : ''; };
+    var s = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(metaOf('startDate'));
+    var e = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2}))?/.exec(metaOf('endDate'));
+    if (!s) return { day: (/^\d{4}/.exec(metaOf('startDate')) || [''])[0], time: '' };
+    var d = new Date(+s[1], +s[2] - 1, +s[3]);
+    return {
+      day: DAY_NAMES[d.getDay()] + ' ' + ordinalDay(d.getDate()) + ' ' + MONTH_NAMES[d.getMonth()] + ' ' + d.getFullYear(),
+      time: s[4] ? s[4] + (e && e[4] && e[4] !== s[4] ? '–' + e[4] : '') : ''
+    };
+  }
+
+  function cardItem(card) {
+    var text = function (sel) { var n = card.querySelector(sel); return n ? n.textContent.trim() : ''; };
+    var type = text('.event-type');
+    var when = cardWhen(card);
+    var place = card.querySelector('[itemprop="location"] > meta[itemprop="name"]');
+    var images = Array.prototype.map.call(card.querySelectorAll('.image-row img'), function (img) {
+      return { src: img.getAttribute('data-full') || img.getAttribute('src'), thumb: img.getAttribute('src'), alt: img.getAttribute('alt') || '' };
+    });
+    var buttons = Array.prototype.map.call(card.querySelectorAll('.event-link a'), function (a) {
+      return { label: a.textContent.replace(/^\[\s*|\s*\]$/g, '') + ' ↗', url: a.getAttribute('href') };
+    });
+    var credit = text('.event-credit').replace(/\s+/g, ' ');
+    var description = text('.event-description');
+    var full = card.querySelector(':scope > meta[itemprop="description"]');
+    if (full && full.getAttribute('content')) description = full.getAttribute('content');
+    return {
+      slug: card.id,
+      title: text('h3'),
+      type: /workshop/i.test(type) ? 'Workshop' : /talk|lecture/i.test(type) ? 'Talk'
+        : /perform/i.test(type) ? 'Performance' : /screen|film/i.test(type) ? 'Screening' : 'Event',
+      labels: [type],
+      day: when.day,
+      time: when.time,
+      images: images,
+      where: { name: place && place.getAttribute('content') !== 'Phreaking Collective' ? place.getAttribute('content') : '', address: credit },
+      buttons: buttons,
+      description: description
+    };
+  }
+
+  function setupPlainCards() {
+    if (!window.PCEventModal) return;
+    PLAIN_CARDS = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.event-card[id]:not(.pn-card):not(.fn-card)'), function (card) {
+      PLAIN_CARDS[card.id] = card;
+      card.setAttribute('data-evm', '');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-haspopup', 'dialog');
+      card.addEventListener('click', function (e) {
+        if (e.target.closest('a')) return;                                   /* links keep their behaviour */
+        if (e.target.closest('.image-row button')) return;                    /* photos open the lightbox */
+        CARD_MODAL.open(card.id, true);
+      });
+      card.addEventListener('keydown', function (e) {
+        if (e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        CARD_MODAL.open(card.id, true);
+      });
+    });
+    CARD_MODAL = window.PCEventModal.create({
+      get: function (id) { return PLAIN_CARDS[id] ? cardItem(PLAIN_CARDS[id]) : null; },
+      /* ← → step through the cards on screen, in their current order. */
+      list: function () {
+        return Array.prototype.filter.call(document.querySelectorAll('.event-card[data-evm]'), function (c) {
+          return c.offsetParent !== null;
+        }).map(function (c) { return c.id; });
+      }
+    });
+  }
+
   function hydrate() {
     var filterButtons = document.querySelectorAll('.filter-btn:not(.sort-btn)');
     var sections = document.querySelectorAll('.category-section');
@@ -1890,6 +1979,8 @@
       });
     });
 
+    setupPlainCards();
+
     function applyHashFilter() {
       var raw = '';
       try { raw = decodeURIComponent(window.location.hash.replace('#', '')); } catch (err) { raw = ''; }
@@ -1903,6 +1994,14 @@
         else if (DETAIL_CARDS[slugify(raw.replace(/^event-/, ''))]) slug = slugify(raw.replace(/^event-/, ''));
       }
       setFilter('all', false);
+      /* Every other card opens in the shared event pop-up, by its id
+       * (/past-events/#event-glitch-night). */
+      if (!slug && CARD_MODAL && raw && PLAIN_CARDS[raw]) {
+        closePnModal(false);
+        if (CARD_MODAL.current() !== raw) CARD_MODAL.open(raw, false);
+        return;
+      }
+      if (CARD_MODAL) CARD_MODAL.close(false);
       if (!slug) { closePnModal(false); return; }
       var open = openModalEl();
       if (open && open.dataset.slug === slug) return;

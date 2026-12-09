@@ -60,15 +60,15 @@
   function featuredHTML(ev, idx) {
     var d = E.dateParts(ev);
     var img = safeUrl(ev.image);
-    return '<article class="ev-next" aria-label="' + esc(ev.title + ', ' + d.long) + '">' +
-      (img ? '<div class="ev-next__media"><img src="' + esc(img) + '" alt="' + esc(ev.imageAlt) +
-        '" fetchpriority="high" decoding="async"></div>' : '') +
+    return '<article class="ev-next" data-ev-open="' + esc(ev.id) + '" aria-label="' + esc(ev.title + ', ' + d.long) + '">' +
+      (img ? '<a class="ev-next__media" href="#' + esc(ev.id) + '" aria-label="Open ' + esc(ev.title) + '"><img src="' + esc(img) + '" alt="' + esc(ev.imageAlt) +
+        '" fetchpriority="high" decoding="async"></a>' : '') +
       '<div class="ev-next__body">' +
         '<div class="ev-next__tags">' + tagsHTML(ev) + '</div>' +
         '<p class="ev-bigdate"><time datetime="' + esc(ev.start) + '">' + esc(d.day) + ' ' + esc(d.mon) +
           '</time><small>' + esc(d.year) + '</small></p>' +
         '<p class="ev-when">' + esc(d.long.split(' ')[0]) + ' · <span style="white-space:nowrap">' + esc(d.time) + '</span></p>' +
-        '<h3>' + esc(ev.title) + '</h3>' +
+        '<h3><a class="ev-open" href="#' + esc(ev.id) + '">' + esc(ev.title) + '</a></h3>' +
         whereHTML(ev) +
         (ev.summary ? '<p class="ev-summary">' + esc(ev.summary) + '</p>' : '') +
         '<div class="ev-actions">' + actionsHTML(ev, idx, false) + '</div>' +
@@ -78,13 +78,10 @@
 
   function rowHTML(ev, idx) {
     var d = E.dateParts(ev);
-    var href = ev.seriesPage || safeUrl(ev.rsvpUrl) || safeUrl((ev.links[0] || {}).url) || safeUrl(ev.instagramUrl);
-    var ext = !ev.seriesPage && href ? ' target="_blank" rel="noopener"' : '';
-    var title = href
-      ? '<a class="ev-row__title" href="' + esc(href) + '"' + ext + '>' + esc(ev.title) + '</a>'
-      : '<span class="ev-row__title">' + esc(ev.title) + '</span>';
+    // The title opens the event's card, which has its own link to share.
+    var title = '<a class="ev-row__title" href="#' + esc(ev.id) + '">' + esc(ev.title) + '</a>';
     var where = ev.venue || ev.address || 'Venue TBA';
-    return '<li class="ev-row' + (ev.status === 'cancelled' ? ' is-cancelled' : '') + '">' +
+    return '<li class="ev-row' + (ev.status === 'cancelled' ? ' is-cancelled' : '') + '" data-ev-open="' + esc(ev.id) + '">' +
       '<time class="ev-row__date" datetime="' + esc(ev.start) + '">' +
         '<span class="ev-row__day">' + esc(d.day) + '</span>' +
         '<span class="ev-row__mon"><b>' + esc(d.mon) + '</b>' + esc(d.dow) + '</span>' +
@@ -148,5 +145,71 @@
     }
   }
 
-  E.load().then(render);
+  /* ── Event cards ──────────────────────────────────────────────────────
+   * Every event opens as a card with a link of its own (/events/#<id>).
+   * Finished events still open from an old link, with a note saying so. */
+  var KIND_TYPE = { Workshop: 'Workshop', Talk: 'Talk', Performance: 'Performance', Screening: 'Screening' };
+
+  function cardItem(ev, now) {
+    var d = E.dateParts(ev);
+    var finished = ev.endAt < now;
+    var buttons = [];
+    if (ev.status !== 'cancelled' && !finished) {
+      if (safeUrl(ev.rsvpUrl)) buttons.push({ label: (ev.rsvpLabel || 'RSVP') + ' ↗', url: ev.rsvpUrl, primary: true });
+      (ev.links || []).forEach(function (l) { buttons.push({ label: l.label + ' ↗', url: l.url }); });
+      if (window.PCCalendar) {
+        buttons.push({ label: '+ Calendar', onClick: function () {
+          window.PCCalendar.download({ summary: ev.title, location: E.mapQuery(ev), start: ev.startAt, end: ev.endAt });
+        } });
+      }
+    }
+    if (safeUrl(ev.instagramUrl)) buttons.push({ label: 'Instagram post ↗', url: ev.instagramUrl });
+    if (ev.seriesPage) buttons.push({ label: 'About ' + ev.seriesName + ' →', url: ev.seriesPage });
+    var notice = '';
+    if (finished) notice = 'This event has finished. Photos from past events are in the <a href="/past-events/">archive</a>.';
+    else if (ev.status === 'cancelled') notice = 'This session is cancelled.';
+    else if (ev.status === 'postponed') notice = 'This event is postponed: a new date will be announced.';
+    var query = E.mapQuery(ev);
+    return {
+      slug: ev.id,
+      title: ev.title,
+      type: KIND_TYPE[ev.kind] || 'Event',
+      labels: [ev.seriesTag, ev.series === 'one-off' && ev.kind !== 'Event' ? ev.kind : '', ev.flag],
+      day: d.long,
+      time: d.time,
+      notice: notice,
+      images: safeUrl(ev.image) ? [{ src: ev.image, alt: ev.imageAlt }] : [],
+      where: { name: ev.venue, address: ev.address, mapUrl: query ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query) : '' },
+      buttons: buttons,
+      description: ev.summary
+    };
+  }
+
+  function setupCards(all, shown) {
+    if (!window.PCEventModal) return;
+    var byId = {};
+    all.forEach(function (ev) { byId[ev.id] = ev; });
+    var modal = window.PCEventModal.create({
+      get: function (id) { return byId[id] ? cardItem(byId[id], new Date()) : null; },
+      list: function () { return shown.map(function (ev) { return ev.id; }); }
+    });
+    // A click anywhere on a card opens it; its own links and buttons keep theirs.
+    document.addEventListener('click', function (e) {
+      var host = e.target.closest && e.target.closest('[data-ev-open]');
+      if (!host || e.target.closest('a, button')) return;
+      modal.open(host.getAttribute('data-ev-open'), true);
+    });
+    window.addEventListener('hashchange', modal.fromHash);
+    window.addEventListener('popstate', modal.fromHash);
+    modal.fromHash();
+  }
+
+  E.load(null, null, { includePast: true }).then(function (all) {
+    var now = new Date();
+    var events = all.filter(function (ev) { return ev.endAt >= now; });
+    render(events);
+    var featured = E.featuredOf(events);
+    var shown = featured ? [featured].concat(events.filter(function (ev) { return ev !== featured; })) : events;
+    setupCards(all, shown);
+  });
 })();
