@@ -293,9 +293,9 @@ function day(offsetDays, time) {
   return E.isoLocal(d).slice(0, 10) + (time ? 'T' + time : '');
 }
 
-async function renderPage(file, data, scripts) {
+async function renderPage(file, data, scripts, hash) {
   const html = read(file).replace(/<script[^>]*src="[^"]*"[^>]*><\/script>/g, '');
-  const dom = new JSDOM(html, { url: 'https://phreaking.co.uk/' + file.replace('index.html', ''), runScripts: 'outside-only' });
+  const dom = new JSDOM(html, { url: 'https://phreaking.co.uk/' + file.replace('index.html', '') + (hash || ''), runScripts: 'outside-only' });
   const w = dom.window;
   w.fetch = (url) => Promise.resolve({
     ok: true, status: 200,
@@ -336,6 +336,33 @@ test('/events/: next up, list, series cards, count, escaping, JSON-LD', async ()
   assert.ok(+doc.querySelector('[data-ev-count]').textContent >= 3);
   const ld = [...doc.querySelectorAll('script[type="application/ld+json"]')].map((s) => JSON.parse(s.textContent)).find((j) => j['@graph']);
   assert.ok(ld && ld['@graph'].length === rows.length + 1);
+});
+
+test('/events/: each event opens as a card with its own link', async () => {
+  if (!JSDOM) throw new Error('jsdom missing');
+  const scripts = ['scripts/calendar.js', 'scripts/events-data.js', 'scripts/event-modal.js', 'scripts/events-page.js'];
+  let doc = await renderPage('events/index.html', FIXTURE, scripts, '#ms');
+  const modal = doc.querySelector('.evm');
+  assert.ok(modal, 'pop-up created');
+  assert.strictEqual(modal.getAttribute('aria-hidden'), 'false', 'opened from the link');
+  assert.strictEqual(doc.querySelector('.evm__title').textContent, 'Mixed Signals #9');
+  assert.ok([...doc.querySelectorAll('.evm__ticket a')].some((a) => a.getAttribute('href') === 'https://forms.example/ms9'));
+  assert.ok(doc.querySelector('.ev-row__title[href="#ms"], .ev-open[href="#ms"]'), 'titles link to the card');
+  doc = await renderPage('events/index.html', FIXTURE, scripts, '#old');
+  assert.ok(/finished/.test(doc.querySelector('.evm__notice').textContent), 'an old link still opens, marked finished');
+  doc = await renderPage('events/index.html', FIXTURE, scripts, '#nope');
+  assert.strictEqual(doc.querySelector('.evm').getAttribute('aria-hidden'), 'true', 'unknown link: nothing opens');
+});
+
+test('pop-up is wired into /events/, /past-events/ and CWSA links', () => {
+  for (const f of ['events/index.html', 'past-events/index.html']) {
+    const html = read(f);
+    assert.ok(html.includes('/styles/event-modal.css'), f + ' css');
+    assert.ok(html.indexOf('src="/scripts/event-modal.js"') > 0, f + ' js');
+  }
+  const pe = read('past-events/index.html');
+  assert.ok(pe.indexOf('src="/scripts/event-modal.js"') < pe.indexOf('src="/scripts/past-events.js"'), 'loaded before past-events.js');
+  assert.ok(/fromHash/.test(read('scripts/cwsa-events.js')));
 });
 
 test('/events/: no data file still shows Open Projector', async () => {

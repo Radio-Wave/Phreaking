@@ -208,6 +208,10 @@
 .ev-row__mon b { font-size: 13px; }
 .ev-row__info { min-width: 0; }
 .ev-row__info .ev-tag { margin: 0 .4rem .4rem 0; }
+.ev-next[data-ev-open], .ev-row[data-ev-open] { cursor: pointer; }
+.ev-next h3 a.ev-open { color: inherit; text-decoration: none; }
+.ev-next h3 a.ev-open:hover { text-decoration: underline; text-underline-offset: .18em; }
+a.ev-next__media { display: block; }
 .ev-row__title { display: block; margin: .1rem 0 .2rem; color: #fff; font-size: 17px; font-weight: 600; text-decoration: none; }
 a.ev-row__title:hover { text-decoration: underline; text-underline-offset: .18em; }
 .ev-row__meta { color: var(--muted, #cfcfcf); font-size: 13px; }

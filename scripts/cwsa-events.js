@@ -175,10 +175,28 @@
     });
   }
 
-  function openModal(index) {
+  /* Each event has a link of its own: /can-we-start-again/#event-slow-impulse
+   * (the part of its schema.json @id after the "#"). */
+  function slugOf(event) {
+    var id = String((event && event['@id']) || '');
+    var i = id.indexOf('#');
+    return i >= 0 ? id.slice(i + 1) : '';
+  }
+  function indexOfSlug(slug) {
+    for (var i = 0; i < eventsData.length; i++) if (slug && slugOf(eventsData[i]) === slug) return i;
+    return -1;
+  }
+
+  function openModal(index, urlMode) {
     var event = eventsData[index];
     if (!event) return;
+    var wasOpen = currentIdx !== -1;
     currentIdx = index;
+    var slug = slugOf(event);
+    if (urlMode !== 'none' && slug && location.hash !== '#' + slug) {
+      // Browsing between events replaces the address, so Back closes the card.
+      history[wasOpen ? 'replaceState' : 'pushState'](null, '', '#' + slug);
+    }
 
     modalCard.dataset.label = event.label || '';
     mLabel.textContent = event.label || '';
@@ -263,7 +281,10 @@
     }
   }
 
-  function closeModal() {
+  function closeModal(urlMode) {
+    if (urlMode !== 'none' && indexOfSlug(decodeURIComponent(location.hash.slice(1))) !== -1) {
+      history.pushState(null, '', location.pathname + location.search);
+    }
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('cwsa-modal-open');
     currentIdx = -1;
@@ -278,7 +299,7 @@
     openModal(idxs[(pos + dir + idxs.length) % idxs.length]);
   }
 
-  mClose.addEventListener('click', closeModal);
+  mClose.addEventListener('click', function () { closeModal(); });
   mPrev.addEventListener('click', function () { step(-1); });
   mNext.addEventListener('click', function () { step(1); });
   modal.addEventListener('click', function (e) {
@@ -393,6 +414,14 @@
     return card;
   }
 
+  function fromHash() {
+    var slug = '';
+    try { slug = decodeURIComponent(location.hash.slice(1)); } catch (e) { slug = ''; }
+    var idx = indexOfSlug(slug);
+    if (idx !== -1) { if (idx !== currentIdx) openModal(idx, 'none'); }
+    else if (currentIdx !== -1) closeModal('none');
+  }
+
   fetch('/json/schema.json')
     .then(function (r) { return r.json(); })
     .then(function (data) {
@@ -439,6 +468,10 @@
         if (currentGroup) currentGroup.cards.push(card);
         listEl.appendChild(card);
       });
+
+      fromHash();
+      window.addEventListener('hashchange', fromHash);
+      window.addEventListener('popstate', fromHash);
     })
     .catch(function () {
       listEl.innerHTML = '<p class="cwsa-no-events">Events to be announced.</p>';
