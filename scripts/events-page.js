@@ -104,6 +104,34 @@
       '<a class="ev-btn" href="' + esc(E.INSTAGRAM) + '" target="_blank" rel="noopener">Follow @phreaking_collective ↗</a> ' + moreHTML() + '</div>';
   }
 
+  /* Size the poster column so the whole poster, at its own aspect ratio,
+   * is as tall as the text beside it: a wider column means narrower text,
+   * which runs taller, so it settles over a few passes. The column stays
+   * between 30% and 62% of the card. Stacked (narrow) cards are left to CSS. */
+  function fitPoster(card) {
+    var img = card && card.querySelector('.ev-next__media img');
+    var body = card && card.querySelector('.ev-next__body');
+    if (!img || !body) return;
+    function fit() {
+      if (!img.naturalWidth) return;
+      card.style.gridTemplateColumns = '';
+      var cols = getComputedStyle(card).gridTemplateColumns.split(' ');
+      if (cols.length < 2) return;                       // stacked layout
+      var ratio = img.naturalWidth / img.naturalHeight;
+      var total = card.clientWidth;
+      var w = parseFloat(cols[0]);
+      for (var i = 0; i < 6; i++) {
+        var next = Math.max(total * 0.3, Math.min(total * 0.62, body.offsetHeight * ratio));
+        if (Math.abs(next - w) < 2) break;
+        w = next;
+        card.style.gridTemplateColumns = Math.round(w) + 'px 1fr';
+      }
+    }
+    if (img.complete) fit(); else img.addEventListener('load', fit);
+    var t;
+    window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(fit, 100); });
+  }
+
   function render(events) {
     var nextEl = document.getElementById('ev-next');
     var listEl = document.getElementById('ev-list');
@@ -111,6 +139,7 @@
 
     var featured = E.featuredOf(events);
     if (nextEl) nextEl.innerHTML = featured ? featuredHTML(featured, events.indexOf(featured)) : emptyHTML();
+    if (nextEl) fitPoster(nextEl.querySelector('.ev-next'));
 
     // The homepage shows only "Next up"; /events/ also has the full list.
     var rest = events.filter(function (ev) { return ev !== featured; });

@@ -144,8 +144,9 @@
   border: 1px solid #fff;
 }
 .ev-next__media { border-right: 1px solid #fff; background: #000; }
-/* The poster keeps its own shape: shown whole at the top of its column,
-   never cropped or stretched to the height of the text beside it. */
+/* The poster keeps its own shape and is never cropped on a wide screen:
+   events-page.js widens its column (and narrows the text) until the poster
+   is as tall as the text beside it. */
 .ev-next__media img {
   display: block;
   width: 100%;
@@ -194,8 +195,9 @@
 @container (max-width: 760px) {
   .ev-next { grid-template-columns: 1fr; }
   .ev-next__media { border-right: 0; border-bottom: 1px solid #fff; }
-  .ev-next__media { display: flex; justify-content: center; }
-  .ev-next__media img { width: auto; max-width: 100%; max-height: 420px; }
+  /* Stacked on a narrow screen: a 16:9 band, cropping allowed. */
+  .ev-next { grid-template-columns: 1fr !important; }
+  .ev-next__media img { aspect-ratio: 16 / 9; max-height: 360px; object-fit: cover; }
 }
 
 /* ── Coming up list ────────────────────────────────────────────────────── */
