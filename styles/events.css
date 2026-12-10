@@ -143,14 +143,13 @@
   grid-template-columns: minmax(220px, 420px) 1fr;
   border: 1px solid #fff;
 }
-.ev-next__media { border-right: 1px solid #fff; background: #111; }
+.ev-next__media { border-right: 1px solid #fff; background: #000; }
+/* The poster keeps its own shape: shown whole at the top of its column,
+   never cropped or stretched to the height of the text beside it. */
 .ev-next__media img {
   display: block;
   width: 100%;
-  height: 100%;
-  min-height: 100%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
+  height: auto;
 }
 .ev-next__body {
   display: flex;
@@ -182,12 +181,21 @@
 .ev-where { margin: 0 0 1rem; color: #fff; font-size: 14px; line-height: 1.5; }
 .ev-where span { display: block; color: var(--muted, #cfcfcf); }
 .ev-summary { white-space: pre-line; max-width: 60ch; line-height: 1.65; }
+/* A long description is cut to a few lines here; the event's card has it all. */
+.ev-next .ev-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 7;
+  line-clamp: 7;
+  overflow: hidden;
+}
 .ev-next__body .ev-actions { margin-top: auto; padding-top: 1.5rem; }
 
 @container (max-width: 760px) {
   .ev-next { grid-template-columns: 1fr; }
   .ev-next__media { border-right: 0; border-bottom: 1px solid #fff; }
-  .ev-next__media img { aspect-ratio: 16 / 9; max-height: 360px; }
+  .ev-next__media { display: flex; justify-content: center; }
+  .ev-next__media img { width: auto; max-width: 100%; max-height: 420px; }
 }
 
 /* ── Coming up list ────────────────────────────────────────────────────── */
