@@ -1,3 +1,38 @@
 {
-  "events": []
+  "events": [
+    {
+      "id": "zine-fair",
+      "series": "one-off",
+      "title": "Glitch Zine Fair",
+      "kind": "Exhibition",
+      "start": "2026-12-02T12:00",
+      "end": "2026-12-02T18:00",
+      "venue": "Peckham Levels",
+      "address": "95A Rye Lane, London SE15 4ST",
+      "summary": "A day of glitch zines and risograph prints.",
+      "image": "/assets/OpenProj/OpenProjectorGeneralWeb.jpeg",
+      "instagramUrl": "https://www.instagram.com/p/TEST123/"
+    },
+    {
+      "id": "one-off-2026-12-12-2600hz-wave-collapse-is-next-saturday",
+      "series": "one-off",
+      "title": "2600hz: Wave Collapse, is next Saturday!",
+      "kind": "Performance",
+      "flag": "Experimental Performance Night",
+      "venue": "Vespers Club, 133A Rye Lane, SE15 4BQ",
+      "rsvpUrl": "https://share.outr-connect.com/share?pageName=eventDetail&eventId=6afc8a28df5ae9e01bcc6a1c",
+      "summary": "Our sound & performance night, 2600hz: Wave Collapse, is next Saturday! Swipe to take a look at the performances!\nTell your friends and hope to see you all there!\nWave Collapse will be an evening of experimental sound & performance journeying through immersive acts that’ll create rifts into parallel realities: from a horse livestreaming from heaven, to spaghetti eating chatbots & from a synth orchestra to a youtube browser performance, join us at Vespers Club in Peckham!\n🌟 This night marks the beginning of 2600 hertz, @phreaking_collective ‘s sound and performance nights that focuses on showcasing more computational forms of sound and performance.\n🗓️ 12th December 17:30 - 22:00\n📍 Vespers Club, 133A Rye Lane, SE15 4BQ\n\nTANYA - A romantic dinner between two Ai chat Bots\nWe",
+      "image": "https://behold.pictures/aa945027ebccc6993843b4207dc54894e6fc32985920b35a4ae522ddd4cefc4d/eyJ1IjoiZ3dxbVBFVFpzSFdvTWR0NHMzYmEwbzZ5YmtHMyIsImYiOiJWU1BickF5bmVubXlNdEJoNm5pQSIsInAiOiIxODEyODU5OTA5OTkwNDIzNiIsImgiOiIxY2NzeHVkIiwiYyI6IjE3OTI1NjQyMTY1NTMxODE2In0.jpg?class=originalLarge",
+      "imageAlt": "Our sound & performance night, 2600hz: Wave Collapse, is next Saturday! Swipe to take a… poster",
+      "instagramUrl": "https://www.instagram.com/p/DgnAA6fCMWD/",
+      "start": "2026-12-12T17:30",
+      "end": "2026-12-12T22:00"
+    },
+    {
+      "id": "op-dec",
+      "series": "open-projector",
+      "title": "Open Projector",
+      "start": "2026-12-29"
+    }
+  ]
 }
