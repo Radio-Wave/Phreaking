@@ -225,7 +225,7 @@
   font-family: "IBM Plex Mono", ui-monospace, monospace;
 
   font-size: clamp(1.8px, 0.44vw, 20px); /* fallback without container units */
-  font-size: 2.25cqw;
+  font-size: 2.6cqw; /* JS below sets the same size in px for browsers that size cqw differently */
 
   line-height: 1;
   letter-spacing: -0.02em;
@@ -855,6 +855,26 @@
 
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Size each ASCII face from its own box width, so faces fill the box the
+    // same way in every browser and at every column count.
+    (function () {
+      var FACE_SCALE = 0.026; // font-size as a share of box width
+      var boxes = document.querySelectorAll('.member-box');
+      function fit(box) {
+        var pre = box.querySelector('.member-ascii');
+        if (pre) pre.style.fontSize = (box.clientWidth * FACE_SCALE) + 'px';
+      }
+      boxes.forEach(fit);
+      if ('ResizeObserver' in window) {
+        var ro = new ResizeObserver(function (entries) {
+          entries.forEach(function (e) { fit(e.target); });
+        });
+        boxes.forEach(function (b) { ro.observe(b); });
+      } else {
+        window.addEventListener('resize', function () { boxes.forEach(fit); });
+      }
+    })();
   </script>
   <script src="/scripts/sidebar.js"></script>
 
