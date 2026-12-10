@@ -86,7 +86,13 @@
 
     function isOpen() { return modal.getAttribute('aria-hidden') === 'false'; }
 
+    /* opts.shareUrl(slug) gives the event's share page (its own preview
+     * image in iMessage etc., see dev-tools/build-share-pages.js). */
     function linkFor(slug) {
+      if (typeof opts.shareUrl === 'function') {
+        var u = opts.shareUrl(slug);
+        if (u) return u;
+      }
       return location.origin + location.pathname + location.search + '#' + slug;
     }
 

@@ -211,7 +211,8 @@
     all.forEach(function (ev) { byId[ev.id] = ev; });
     var modal = window.PCEventModal.create({
       get: function (id) { return byId[id] ? cardItem(byId[id], new Date()) : null; },
-      list: function () { return shown.map(function (ev) { return ev.id; }); }
+      list: function () { return shown.map(function (ev) { return ev.id; }); },
+      shareUrl: function (id) { return location.origin + '/events/e/' + encodeURIComponent(id) + '/'; }
     });
     // A click anywhere on a card opens it; its own links and buttons keep theirs.
     document.addEventListener('click', function (e) {

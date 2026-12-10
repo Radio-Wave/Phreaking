@@ -1892,6 +1892,7 @@
     });
     CARD_MODAL = window.PCEventModal.create({
       get: function (id) { return PLAIN_CARDS[id] ? cardItem(PLAIN_CARDS[id]) : null; },
+      shareUrl: function (id) { return location.origin + '/past-events/e/' + encodeURIComponent(id) + '/'; },
       /* ← → step through the cards on screen, in their current order. */
       list: function () {
         return Array.prototype.filter.call(document.querySelectorAll('.event-card[data-evm]'), function (c) {

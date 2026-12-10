@@ -1,2 +1,5 @@
 .DS_Store
 dev-tools/node_modules
+# Share pages are built at deploy time (dev-tools/build-share-pages.js)
+/events/e/
+/past-events/e/

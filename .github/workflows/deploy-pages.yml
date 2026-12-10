@@ -40,6 +40,10 @@ jobs:
             --exclude '*.log' \
             --exclude '.DS_Store'
 
+      # One page per event so shared links preview with that event's poster.
+      - name: Build event share pages
+        run: node dev-tools/build-share-pages.js _site
+
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:

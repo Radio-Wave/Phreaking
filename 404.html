@@ -4,6 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>404 — Phreaking Collective</title>
+  <script>
+    /* A share link for an event that has no share page yet (or any more):
+     * /events/e/<id>/ → /events/#<id>, the card itself. */
+    (function () {
+      var m = /^\/(events|past-events)\/e\/([^\/?#]+)\/?$/.exec(location.pathname);
+      if (m) location.replace('/' + m[1] + '/' + location.search + '#' + m[2]);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
