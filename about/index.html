@@ -189,6 +189,9 @@
   text-decoration: none;
   cursor: pointer;
 
+  /* lets the ASCII face size itself to this box (cqw = 1% of box width) */
+  container-type: inline-size;
+
   color: inherit;
 
   transform-origin: center;
@@ -221,7 +224,8 @@
 
   font-family: "IBM Plex Mono", ui-monospace, monospace;
 
-  font-size: clamp(1.8px, 0.44vw, 20px);
+  font-size: clamp(1.8px, 0.44vw, 20px); /* fallback without container units */
+  font-size: 2.25cqw;
 
   line-height: 1;
   letter-spacing: -0.02em;
@@ -382,15 +386,10 @@
     margin-bottom: 2px;
   }
 
-  .member-ascii{
-    font-size: clamp(5px, 2vw, 10px);
-    line-height: 1;
-    letter-spacing: -0.03em;
-  }
-
 }
 
-@media (max-width: 480px){
+/* phones: one wide column so each face is big enough to read */
+@media (max-width: 600px){
 
   .member-grid{
     grid-template-columns: 1fr;
