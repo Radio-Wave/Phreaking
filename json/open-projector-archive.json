@@ -883,9 +883,51 @@
         {
           "number": 7,
           "name": "Wai Laam Ivan Chang",
-          "project": "artbychang01@gmail.com",
+          "project": "--",
           "link": "@art.by_chang.0",
-          "socials": "--"
+          "socials": "@art.by_chang.0"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "label": "Open Projector #14",
+      "date": "24.11.26",
+      "presenters": [
+        {
+          "number": 1,
+          "name": "Nikos",
+          "project": "compression painting",
+          "link": "nikos.kourous.net",
+          "socials": "@nikoskourous // @lagtime__seedling"
+        },
+        {
+          "number": 2,
+          "name": "Mewes",
+          "project": "vocalizer",
+          "link": "chimera.audio",
+          "socials": "@4mewes"
+        },
+        {
+          "number": 3,
+          "name": "Wai Laam Ivan Chang",
+          "project": "plant synth",
+          "link": "artbychang01@gmail.com",
+          "socials": "@art.by_chang.0"
+        },
+        {
+          "number": 4,
+          "name": "Yiho-Li & Charlsy Zheng",
+          "project": "digital walking",
+          "link": "--",
+          "socials": "@yiho.li @charlsyzzh"
+        },
+        {
+          "number": 5,
+          "name": "May & Izzy",
+          "project": "online radio",
+          "link": "radio.fallthrough.net/live.ogg",
+          "socials": "fallthrough.net"
         }
       ]
     }
