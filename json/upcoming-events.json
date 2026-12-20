@@ -32,7 +32,13 @@
       "id": "op-dec",
       "series": "open-projector",
       "title": "Open Projector",
-      "start": "2026-12-29"
+      "flag": "Christmas Special",
+      "start": "2026-12-29T18:00",
+      "end": "2026-12-29T21:00",
+      "online": true,
+      "summary": "Christmas Special, online on our Discord! Bring an artwork, a piece of code, a demo, research in progress, an idea! Or just come and listen.",
+      "image": "/assets/OpenProj/OpenProjector-Christmas-2026.webp",
+      "imageAlt": "Open Projector Christmas Special poster: online on Discord, 29th December 2026, 6:00 - 9:00 PM"
     }
   ]
 }

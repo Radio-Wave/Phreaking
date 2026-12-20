@@ -125,7 +125,7 @@ test('JSON-LD Event', () => {
   assert.strictEqual(ld.location.name, 'Social, Copeland Park');
   assert.ok(ld.image[0].startsWith('https://phreaking.co.uk/'));
   assert.strictEqual(ld.url, 'https://phreaking.co.uk/open-projector/');
-  assert.ok(ld.offers.url.startsWith('https://www.eventbrite'));
+  assert.ok(ld.offers.url.startsWith('https://share.outr-connect.com'));
 });
 
 test('date parts', () => {

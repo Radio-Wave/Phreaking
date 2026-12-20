@@ -33,7 +33,7 @@
   var DRAFTS_PATH = 'json/instagram-drafts.json';
   var IMG_DIR = 'assets/events/';
   var KINDS = ['Meetup', 'Workshop', 'Talk', 'Performance', 'Screening', 'Exhibition', 'Social', 'Event'];
-  var FIELDS = ['series', 'title', 'kind', 'flag', 'status', 'venue', 'address', 'rsvpUrl', 'rsvpLabel',
+  var FIELDS = ['series', 'title', 'kind', 'flag', 'status', 'venue', 'address', 'rsvpUrl', 'rsvpLabel', 'onlineUrl',
     'summary', 'image', 'imageAlt', 'instagramUrl'];
 
   var st = {
@@ -538,6 +538,8 @@
       fieldHTML('Image description (alt text)', '<input id="up_imageAlt" value="' + h(raw.imageAlt || '') + '">') +
       fieldHTML('Instagram post', '<input id="up_instagramUrl" value="' + h(raw.instagramUrl || '') + '" placeholder="https://www.instagram.com/p/…">') +
       '<div class="up-span2 up-checks">' +
+        '<label><input type="checkbox" id="up_online"' + (raw.online ? ' checked' : '') + '> Online event (no venue or map; adds a join button for the link below)</label>' +
+        '<div class="up-field"><input id="up_onlineUrl" value="' + h(raw.onlineUrl || '') + '" placeholder="Join link: ' + h(E.DISCORD) + '"></div>' +
         '<label><input type="checkbox" id="up_featured"' + (raw.featured ? ' checked' : '') + '> Feature as "Next up" on /events/ (else the soonest event is)</label>' +
         '<label><input type="checkbox" id="up_visible"' + (raw.visible === false ? '' : ' checked') + '> Visible on the site</label>' +
       '</div>' +
@@ -637,6 +639,7 @@
     }
     var links = readLinks();
     if (links.length) raw.links = links;
+    if ($('up_online').checked) raw.online = true; else delete raw.onlineUrl;
     if ($('up_featured').checked) raw.featured = true;
     if (!$('up_visible').checked) raw.visible = false;
     return raw;

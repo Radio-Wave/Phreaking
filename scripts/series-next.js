@@ -83,7 +83,17 @@
     var flag = ev.flag || (!ev.generated && S.recurring ? 'Special edition' : '');
     each('flag', function (el) { el.textContent = flag; });
     if (!ev.generated) each('block', function (el) { el.classList.add('is-special'); });
-    if (ev.venue || ev.address) each('location', function (el) { setLocation(el, ev); });
+    if (ev.online) {
+      each('location', function (el) {
+        el.textContent = '';
+        var a = document.createElement('a');
+        a.href = ev.onlineUrl;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = ev.venue + ' ↗';
+        el.appendChild(a);
+      });
+    } else if (ev.venue || ev.address) each('location', function (el) { setLocation(el, ev); });
     each('rsvp', function (el) {
       if (ev.rsvpUrl) {
         el.href = ev.rsvpUrl;

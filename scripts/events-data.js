@@ -37,6 +37,8 @@
   var SITE = 'https://phreaking.co.uk';
   var INSTAGRAM = 'https://www.instagram.com/phreaking_collective/';
   var DATA_URL = '/json/upcoming-events.json';
+  var DISCORD = 'https://discord.gg/yf54qCdnHY';
+  var ONLINE_VENUE = 'Online on Discord';
 
   /* Series defaults. Anything an entry leaves blank comes from here. */
   var SERIES = {
@@ -50,8 +52,8 @@
       address: 'Unit 10, Copeland Park, 133 Copeland Road, London SE15 3SN',
       startTime: '18:00',
       endTime: '21:00',
-      rsvpUrl: 'https://www.eventbrite.co.uk/e/open-projector-tickets-1985613323903',
-      rsvpLabel: 'RSVP',
+      rsvpUrl: 'https://share.outr-connect.com/share?pageName=eventDetail&eventId=6b1c073157dadecb19ac5933',
+      rsvpLabel: 'Book tickets',
       image: '/assets/OpenProj/OpenProjectorGeneralWeb.jpeg',
       imageAlt: 'Open Projector, the monthly meetup for computational artists',
       recurring: 'last-tuesday'
@@ -191,6 +193,9 @@
     var status = str(raw.status).toLowerCase();
     if (status !== 'cancelled' && status !== 'postponed') status = 'scheduled';
     var title = str(raw.title) || s.name;
+    // An online session: no venue, no map, a join link (our Discord by default).
+    var online = raw.online === true || raw.online === 'true';
+    var onlineUrl = online ? (str(raw.onlineUrl) || DISCORD) : '';
     return {
       id: str(raw.id) || (seriesKey + '-' + isoLocal(startAt).slice(0, 10) + (seriesKey === 'one-off' ? '-' + slugify(title) : '')),
       series: seriesKey,
@@ -201,11 +206,13 @@
       kind: str(raw.kind) || s.kind,
       flag: str(raw.flag),
       summary: str(raw.summary) || s.blurb,
-      venue: str(raw.venue) || s.venue,
-      address: str(raw.address) || (str(raw.venue) ? '' : s.address),
+      venue: str(raw.venue) || (online ? ONLINE_VENUE : s.venue),
+      address: online ? '' : (str(raw.address) || (str(raw.venue) ? '' : s.address)),
+      online: online,
+      onlineUrl: onlineUrl,
       rsvpUrl: str(raw.rsvpUrl) || s.rsvpUrl,
       rsvpLabel: str(raw.rsvpLabel) || s.rsvpLabel,
-      links: normaliseLinks(raw.links),
+      links: withJoinLink(normaliseLinks(raw.links), onlineUrl),
       image: str(raw.image) || s.image,
       imageAlt: str(raw.imageAlt) || (str(raw.image) ? title : s.imageAlt),
       instagramUrl: str(raw.instagramUrl),
@@ -217,6 +224,12 @@
       start: isoLocal(startAt),
       end: isoLocal(endAt)
     };
+  }
+
+  /* Online events get a "Join on Discord" button unless one is already listed. */
+  function withJoinLink(links, url) {
+    if (!url || links.some(function (l) { return l.url === url; })) return links;
+    return links.concat([{ label: url === DISCORD ? 'Join on Discord' : 'Join online', url: url }]);
   }
 
   /* Generated sessions for series with a standing schedule, from `now` forward. */
@@ -314,6 +327,7 @@
   }
 
   function mapQuery(ev) {
+    if (ev.online) return '';
     return [ev.venue, ev.address].filter(Boolean).join(', ');
   }
 
@@ -336,13 +350,15 @@
       startDate: ev.start + ':00' + londonOffset(ev.startAt),
       endDate: ev.end + ':00' + londonOffset(ev.endAt),
       eventStatus: STATUS[ev.status],
-      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      eventAttendanceMode: ev.online ? 'https://schema.org/OnlineEventAttendanceMode' : 'https://schema.org/OfflineEventAttendanceMode',
       organizer: { '@id': SITE + '/#phreaking' },
       url: absUrl(ev.seriesPage) || SITE + '/events/'
     };
     if (ev.summary) node.description = ev.summary;
     if (ev.image) node.image = [absUrl(ev.image)];
-    if (ev.venue || ev.address) {
+    if (ev.online) {
+      node.location = { '@type': 'VirtualLocation', url: ev.onlineUrl };
+    } else if (ev.venue || ev.address) {
       node.location = { '@type': 'Place', name: ev.venue || ev.address };
       if (ev.address) node.location.address = ev.address;
     }
@@ -371,6 +387,7 @@
     TIMEZONE: TIMEZONE,
     SITE: SITE,
     INSTAGRAM: INSTAGRAM,
+    DISCORD: DISCORD,
     DATA_URL: DATA_URL,
     SERIES: SERIES,
     SERIES_KEYS: SERIES_KEYS,
