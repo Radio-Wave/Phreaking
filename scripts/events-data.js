@@ -210,7 +210,8 @@
       address: online ? '' : (str(raw.address) || (str(raw.venue) ? '' : s.address)),
       online: online,
       onlineUrl: onlineUrl,
-      rsvpUrl: str(raw.rsvpUrl) || s.rsvpUrl,
+      // noTickets: this one has no booking (e.g. an online session OUTR can't list).
+      rsvpUrl: (raw.noTickets === true || raw.noTickets === 'true') ? '' : (str(raw.rsvpUrl) || s.rsvpUrl),
       rsvpLabel: str(raw.rsvpLabel) || s.rsvpLabel,
       links: withJoinLink(normaliseLinks(raw.links), onlineUrl),
       image: str(raw.image) || s.image,

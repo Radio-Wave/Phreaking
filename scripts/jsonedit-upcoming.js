@@ -540,6 +540,7 @@
       '<div class="up-span2 up-checks">' +
         '<label><input type="checkbox" id="up_online"' + (raw.online ? ' checked' : '') + '> Online event (no venue or map; adds a join button for the link below)</label>' +
         '<div class="up-field"><input id="up_onlineUrl" value="' + h(raw.onlineUrl || '') + '" placeholder="Join link: ' + h(E.DISCORD) + '"></div>' +
+        '<label><input type="checkbox" id="up_noTickets"' + (raw.noTickets ? ' checked' : '') + '> No ticket / RSVP link for this one (skip the series default booking link)</label>' +
         '<label><input type="checkbox" id="up_featured"' + (raw.featured ? ' checked' : '') + '> Feature as "Next up" on /events/ (else the soonest event is)</label>' +
         '<label><input type="checkbox" id="up_visible"' + (raw.visible === false ? '' : ' checked') + '> Visible on the site</label>' +
       '</div>' +
@@ -640,6 +641,7 @@
     var links = readLinks();
     if (links.length) raw.links = links;
     if ($('up_online').checked) raw.online = true; else delete raw.onlineUrl;
+    if ($('up_noTickets').checked) { raw.noTickets = true; delete raw.rsvpUrl; }
     if ($('up_featured').checked) raw.featured = true;
     if (!$('up_visible').checked) raw.visible = false;
     return raw;
